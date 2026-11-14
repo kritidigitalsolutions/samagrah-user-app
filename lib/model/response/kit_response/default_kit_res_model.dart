@@ -1,18 +1,26 @@
+import 'package:samagrah/model/response/pagination_model.dart';
+export 'package:samagrah/model/response/pagination_model.dart';
+
 class DefaultKitResModel {
   DefaultKitResModel({
     required this.success,
     required this.count,
+    this.pagination,
     required this.data,
   });
 
   final bool? success;
   final int? count;
+  final Pagination? pagination;
   final List<DefaultKitData> data;
 
   factory DefaultKitResModel.fromJson(Map<String, dynamic> json) {
     return DefaultKitResModel(
       success: json["success"],
       count: json["count"],
+      pagination: json["pagination"] == null
+          ? null
+          : Pagination.fromJson(json["pagination"]),
       data: json["data"] == null
           ? []
           : List<DefaultKitData>.from(

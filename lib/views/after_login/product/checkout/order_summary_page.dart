@@ -90,7 +90,7 @@ class OrderSummaryScreen extends ConsumerWidget {
                                   imageUrl: image,
                                   width: 60,
                                   height: 60,
-                                  fit: BoxFit.cover,
+                                  fit: BoxFit.fill,
                                 )
                               : Container(
                                   width: 60,

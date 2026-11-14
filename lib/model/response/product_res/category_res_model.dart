@@ -1,14 +1,19 @@
+import 'package:samagrah/model/response/pagination_model.dart';
+export 'package:samagrah/model/response/pagination_model.dart';
+
 class CategoryResModel {
   CategoryResModel({
     required this.success,
     required this.city,
     required this.count,
+    this.pagination,
     required this.data,
   });
 
   final bool? success;
   final String? city;
   final int? count;
+  final Pagination? pagination;
   final List<CategoryData> data;
 
   factory CategoryResModel.fromJson(Map<String, dynamic> json) {
@@ -16,6 +21,9 @@ class CategoryResModel {
       success: json["success"],
       city: json["city"],
       count: json["count"],
+      pagination: json["pagination"] == null
+          ? null
+          : Pagination.fromJson(json["pagination"]),
       data: json["data"] == null
           ? []
           : List<CategoryData>.from(

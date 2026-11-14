@@ -158,8 +158,9 @@ class _SearchProductPageState extends ConsumerState<SearchProductPage> {
                               builder: (context, constraints) {
                                 final cardWidth =
                                     (constraints.maxWidth - 16 - 12) / 3;
-                                final imageHeight = cardWidth;
-                                const infoHeight = 100.0;
+                                final imageHeight =
+                                    cardWidth.clamp(90.0, 120.0);
+                                const infoHeight = 122.0;
                                 final ratio =
                                     cardWidth / (imageHeight + infoHeight);
 

@@ -12,11 +12,21 @@ final productProvider = AsyncNotifierProvider<ProductNotifier, ProductState>(
 
 class ProductNotifier extends AsyncNotifier<ProductState> {
   final _repo = ProductRepo();
+  int _currentPage = 1;
+  bool _isLoadingMore = false;
+  bool _hasNextPage = true;
 
   @override
   Future<ProductState> build() async {
-    final res = await _repo.getProducts();
+    _currentPage = 1;
+    _isLoadingMore = false;
+
+    // Home screen needs all products to populate sections
+    // (Most Trending, Daily Rituals, Popular, Puja Essentials)
+    final res = await _repo.getProducts(all: true);
     final products = res.data?.products ?? [];
+    final pagination = res.data?.pagination;
+    _hasNextPage = pagination?.hasNextPage ?? false;
 
     return ProductState(
       allProducts: products,
@@ -29,7 +39,61 @@ class ProductNotifier extends AsyncNotifier<ProductState> {
       poojaEssentials: products
           .where((p) => p.isMostPoojaEssentials == true)
           .toList(),
+      pagination: pagination,
     );
+  }
+
+  Future<void> loadMore() async {
+    final current = state.value;
+    if (current == null || _isLoadingMore || !_hasNextPage) return;
+
+    _isLoadingMore = true;
+    state = AsyncData(current.copyWith(isLoadingMore: true));
+
+    try {
+      final nextPage = _currentPage + 1;
+      final res = await _repo.getProducts(page: nextPage, limit: 20);
+      final newProducts = res.data?.products ?? [];
+      final pagination = res.data?.pagination;
+
+      _currentPage = nextPage;
+      _hasNextPage = pagination?.hasNextPage ?? (newProducts.isNotEmpty);
+
+      final existingIds = current.allProducts.map((p) => p.id).toSet();
+      final filteredNew =
+          newProducts.where((p) => !existingIds.contains(p.id)).toList();
+      final updatedAll = [...current.allProducts, ...filteredNew];
+
+      final updatedCategory = (current.selectedCategory == "all" ||
+              current.selectedCategory.isEmpty)
+          ? updatedAll
+          : updatedAll
+              .where((p) => (p.categoryId?.id ?? '') == current.selectedCategory)
+              .toList();
+
+      state = AsyncData(
+        current.copyWith(
+          allProducts: updatedAll,
+          categoryProducts: updatedCategory,
+          customizeKitItems: updatedAll,
+          mostTrending:
+              updatedAll.where((p) => p.isRecommended == true).toList(),
+          dailyRituals:
+              updatedAll.where((p) => p.isEveryDayRitual == true).toList(),
+          popularProducts:
+              updatedAll.where((p) => p.isMostUsed == true).toList(),
+          poojaEssentials: updatedAll
+              .where((p) => p.isMostPoojaEssentials == true)
+              .toList(),
+          pagination: pagination,
+          isLoadingMore: false,
+        ),
+      );
+    } catch (e) {
+      state = AsyncData(current.copyWith(isLoadingMore: false));
+    } finally {
+      _isLoadingMore = false;
+    }
   }
 
   /// ✅ categoryId._id se filter

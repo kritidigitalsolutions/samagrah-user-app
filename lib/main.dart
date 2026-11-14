@@ -22,6 +22,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  PaintingBinding.instance.imageCache.maximumSize = 1000;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 250 << 20; // 250 MB
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await FCMNotificationService().initialize();
   runApp(const ProviderScope(child: MyApp()));
@@ -390,7 +392,7 @@ class _MyHomeScreenState extends ConsumerState<MyHomeScreen> {
                   path,
                   width: isSelected ? 26 : 24,
                   height: isSelected ? 26 : 24,
-                  fit: BoxFit.cover,
+                  fit: BoxFit.fill,
                 ),
               ),
               const SizedBox(height: 4),

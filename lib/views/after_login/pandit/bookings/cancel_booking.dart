@@ -118,7 +118,7 @@ class _CancelBookingState extends State<CancelBooking>
                               imageUrl: panditImage ?? '',
                               height: 56,
                               width: 56,
-                              fit: BoxFit.cover,
+                              fit: BoxFit.fill,
                               errorWidget: Container(
                                 height: 56,
                                 width: 56,
@@ -177,10 +177,7 @@ class _DetailRow extends StatelessWidget {
         children: [
           Text(
             '$label: ',
-            style: text12(
-              color: AppColors.grey,
-              fontWeight: FontWeight.w600,
-            ),
+            style: text12(color: AppColors.grey, fontWeight: FontWeight.w600),
           ),
           Expanded(
             child: Text(

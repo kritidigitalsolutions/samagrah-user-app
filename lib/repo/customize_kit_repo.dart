@@ -9,12 +9,29 @@ class CustomizeKitRepo {
 
   // //  // Default  kit
 
-  Future<DefaultKitResModel> defaultKit() async {
+  Future<DefaultKitResModel> defaultKit({
+    int page = 1,
+    int limit = 20,
+    bool? all,
+  }) async {
     try {
       final token = await AuthLocalstorageService.getToken() ?? '';
       _api.setToken(token);
-      final city = await LocationStorage.getCity();
-      final res = await _api.getApi("${AppUrls.defaultKit}?city=$city");
+      final city = await LocationStorage.getCity() ?? '';
+
+      final queryParams = <String>[
+        if (city.isNotEmpty) 'city=$city',
+        if (all == true) 'all=true' else ...[
+          'page=$page',
+          'limit=$limit',
+        ],
+      ].join('&');
+
+      final url = queryParams.isEmpty
+          ? AppUrls.defaultKit
+          : '${AppUrls.defaultKit}?$queryParams';
+
+      final res = await _api.getApi(url);
       return DefaultKitResModel.fromJson(res);
     } catch (e) {
       rethrow;

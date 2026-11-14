@@ -35,7 +35,22 @@ class _TypeOfCategoryPageState extends ConsumerState<TypeOfCategoryPage> {
   String? selectedSubCategoryId;
 
   @override
+  void initState() {
+    super.initState();
+    rightController.addListener(_onRightScroll);
+  }
+
+  void _onRightScroll() {
+    if (rightController.hasClients &&
+        rightController.position.pixels >=
+            rightController.position.maxScrollExtent - 200) {
+      ref.read(productProvider.notifier).loadMore();
+    }
+  }
+
+  @override
   void dispose() {
+    rightController.removeListener(_onRightScroll);
     leftController.dispose();
     rightController.dispose();
     super.dispose();
@@ -106,7 +121,9 @@ class _TypeOfCategoryPageState extends ConsumerState<TypeOfCategoryPage> {
     final filteredProducts = selectedSubCategoryId == null
         ? sourceProducts
         : sourceProducts
-              .where((p) => (p.subCategoryId?.id ?? '') == selectedSubCategoryId)
+              .where(
+                (p) => (p.subCategoryId?.id ?? '') == selectedSubCategoryId,
+              )
               .toList();
 
     return SafeArea(
@@ -210,7 +227,7 @@ class _TypeOfCategoryPageState extends ConsumerState<TypeOfCategoryPage> {
                                 )
                               : CustomCachedImage(
                                   imageUrl: image,
-                                  fit: BoxFit.cover,
+                                  fit: BoxFit.fill,
                                   width: 50,
                                   height: 50,
                                 ),
@@ -291,6 +308,16 @@ class _TypeOfCategoryPageState extends ConsumerState<TypeOfCategoryPage> {
               itemBuilder: (context, index) =>
                   _BlinkitCard(product: products[index]),
             ),
+            if (ref.watch(productProvider).value?.isLoadingMore == true) ...[
+              const SizedBox(height: 16),
+              const Center(
+                child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+              ),
+            ],
             const SizedBox(height: 80),
           ],
         ),
@@ -351,7 +378,7 @@ class _BlinkitCard extends ConsumerWidget {
                             items: product.images.map((img) {
                               return CustomCachedImage(
                                 imageUrl: img.replaceAll("\\", "/"),
-                                fit: BoxFit.cover,
+                                fit: BoxFit.fill,
                                 width: double.infinity,
                                 borderRadius: BorderRadius.zero,
                               );

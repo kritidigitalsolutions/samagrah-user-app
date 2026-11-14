@@ -20,15 +20,31 @@ class PanditRepo {
 
   //  Get all ritual
 
-  Future<RitualResModel> getRituals() async {
+  Future<RitualResModel> getRituals({
+    int page = 1,
+    int limit = 20,
+    bool? all,
+  }) async {
     try {
       final token = await _getToken();
       _api.setToken(token);
       final city = await LocationStorage.getCity() ?? "Agra";
       final pincode = await LocationStorage.getPincode() ?? '';
-      final res = await _api.getApi(
-        "${AppUrls.rituals}?city=$city&pincode=$pincode",
-      );
+
+      final queryParams = <String>[
+        if (city.isNotEmpty) 'city=$city',
+        if (pincode.isNotEmpty) 'pincode=$pincode',
+        if (all == true) 'all=true' else ...[
+          'page=$page',
+          'limit=$limit',
+        ],
+      ].join('&');
+
+      final url = queryParams.isEmpty
+          ? AppUrls.rituals
+          : '${AppUrls.rituals}?$queryParams';
+
+      final res = await _api.getApi(url);
       return RitualResModel.fromJson(res);
     } catch (e) {
       rethrow;

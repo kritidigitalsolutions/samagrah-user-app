@@ -130,12 +130,69 @@ final userDraftKits = AsyncNotifierProvider<UserKitNotifier, CustomizekitState>(
 
 class UserKitNotifier extends AsyncNotifier<CustomizekitState> {
   final _repo = CustomizeKitRepo();
+  int _currentPage = 1;
+  bool _isLoadingMore = false;
+  bool _hasNextPage = true;
 
   @override
   Future<CustomizekitState> build() async {
-    final defaultKitRes = await _repo.defaultKit();
+    _currentPage = 1;
+    _isLoadingMore = false;
+    _hasNextPage = true;
 
-    return CustomizekitState(defaultKit: defaultKitRes);
+    final defaultKitRes = await _repo.defaultKit(page: 1, limit: 20);
+    final pagination = defaultKitRes.pagination;
+    _hasNextPage =
+        pagination?.hasNextPage ?? (defaultKitRes.data.length >= 20);
+
+    return CustomizekitState(
+      defaultKit: defaultKitRes,
+      pagination: pagination,
+    );
+  }
+
+  Future<void> loadMore() async {
+    final current = state.value;
+    if (current == null || _isLoadingMore || !_hasNextPage) return;
+
+    _isLoadingMore = true;
+    state = AsyncData(current.copyWith(isLoadingMore: true));
+
+    try {
+      final nextPage = _currentPage + 1;
+      final defaultKitRes =
+          await _repo.defaultKit(page: nextPage, limit: 20);
+      final newKits = defaultKitRes.data;
+      final pagination = defaultKitRes.pagination;
+
+      _currentPage = nextPage;
+      _hasNextPage = pagination?.hasNextPage ?? (newKits.isNotEmpty);
+
+      final currentKits = current.defaultKit?.data ?? [];
+      final existingIds = currentKits.map((k) => k.id).toSet();
+      final filteredNew =
+          newKits.where((k) => !existingIds.contains(k.id)).toList();
+      final updatedKits = [...currentKits, ...filteredNew];
+
+      final updatedDefaultKit = DefaultKitResModel(
+        success: defaultKitRes.success,
+        count: updatedKits.length,
+        pagination: pagination,
+        data: updatedKits,
+      );
+
+      state = AsyncData(
+        current.copyWith(
+          defaultKit: updatedDefaultKit,
+          pagination: pagination,
+          isLoadingMore: false,
+        ),
+      );
+    } catch (e) {
+      state = AsyncData(current.copyWith(isLoadingMore: false));
+    } finally {
+      _isLoadingMore = false;
+    }
   }
 }
 

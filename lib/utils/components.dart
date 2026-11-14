@@ -93,7 +93,7 @@ class CustomCachedImage extends StatelessWidget {
     required this.imageUrl,
     this.height,
     this.width,
-    this.fit = BoxFit.cover,
+    this.fit = BoxFit.fill,
     this.borderRadius,
     this.shape = BoxShape.rectangle,
     this.placeholder,
@@ -120,30 +120,52 @@ class CustomCachedImage extends StatelessWidget {
             child: const Icon(Icons.person, size: 40),
           );
     } else {
+      final int cacheW = (width != null && width!.isFinite && width! > 0)
+          ? (width! * 2).toInt().clamp(80, 600)
+          : 350;
+      final int cacheH = (height != null && height!.isFinite && height! > 0)
+          ? (height! * 2).toInt().clamp(80, 600)
+          : 350;
+
       image = CachedNetworkImage(
         imageUrl: imageUrl,
         height: height,
         width: width,
         fit: fit,
-
+        memCacheWidth: cacheW,
+        memCacheHeight: cacheH,
+        maxWidthDiskCache: 800,
+        maxHeightDiskCache: 800,
+        fadeInDuration: const Duration(milliseconds: 150),
+        fadeOutDuration: const Duration(milliseconds: 150),
         placeholder: (context, url) =>
             placeholder ??
-            Center(
-              child: SizedBox(
-                height: 25,
-                width: 25,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: loaderColor,
+            Container(
+              height: height,
+              width: width,
+              color: Colors.grey.shade100,
+              child: Center(
+                child: SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: loaderColor.withOpacity(0.5),
+                  ),
                 ),
               ),
             ),
-
         errorWidget: (context, url, error) =>
             errorWidget ??
             Container(
+              height: height,
+              width: width,
               color: Colors.grey.shade200,
-              child: const Icon(Icons.person, size: 40),
+              child: const Icon(
+                Icons.image_not_supported_outlined,
+                size: 28,
+                color: Colors.grey,
+              ),
             ),
       );
     }

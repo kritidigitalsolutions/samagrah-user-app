@@ -15,14 +15,44 @@ import 'package:samagrah/views/after_login/product/daliy_pooja_essential_page.da
 import 'package:samagrah/views/custom_widget/Product_card.dart';
 import 'package:samagrah/views/global_widgets/bottom_cart_bar.dart';
 
-class CategoryPage extends ConsumerWidget {
+class CategoryPage extends ConsumerStatefulWidget {
   const CategoryPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CategoryPage> createState() => _CategoryPageState();
+}
+
+class _CategoryPageState extends ConsumerState<CategoryPage> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_scrollController.hasClients &&
+        _scrollController.position.pixels >=
+            _scrollController.position.maxScrollExtent - 200) {
+      ref.read(categoryProvider.notifier).loadMore();
+      ref.read(productProvider.notifier).loadMore();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final userAsync = ref.watch(userProvider);
     final productState = ref.watch(productProvider);
     final categoryAsync = ref.watch(categoryProvider);
+    final isCategoryLoadingMore = ref.watch(categoryLoadingMoreProvider);
 
     return Scaffold(
       body: Stack(
@@ -179,9 +209,29 @@ class CategoryPage extends ConsumerWidget {
                               await ref.read(productProvider.future);
                             },
                             child: ListView.builder(
-                              padding: EdgeInsets.only(top: 10),
-                              itemCount: sections.length,
+                              controller: _scrollController,
+                              padding: const EdgeInsets.only(
+                                top: 10,
+                                bottom: 80,
+                              ),
+                              itemCount:
+                                  sections.length +
+                                  (isCategoryLoadingMore ? 1 : 0),
                               itemBuilder: (context, i) {
+                                if (i == sections.length) {
+                                  return const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 16),
+                                    child: Center(
+                                      child: SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }
                                 final s = sections[i];
                                 if (s.products.isEmpty) {
                                   return const SizedBox.shrink();
@@ -226,7 +276,7 @@ class CategoryPage extends ConsumerWidget {
                         imageUrl: s.category.image!,
                         width: 22,
                         height: 22,
-                        fit: BoxFit.cover,
+                        fit: BoxFit.fill,
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -266,8 +316,8 @@ class CategoryPage extends ConsumerWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final cardWidth = (constraints.maxWidth - 16 - 12) / 3;
-              final imageHeight = cardWidth;
-              const infoHeight = 100.0;
+              final imageHeight = cardWidth.clamp(90.0, 120.0);
+              const infoHeight = 122.0;
               final ratio = cardWidth / (imageHeight + infoHeight);
 
               return GridView.builder(

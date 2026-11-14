@@ -43,13 +43,60 @@ final ritualProvider = AsyncNotifierProvider<RitualNotifier, RitualState>(
 
 class RitualNotifier extends AsyncNotifier<RitualState> {
   final _repo = PanditRepo();
+  int _currentPage = 1;
+  bool _isLoadingMore = false;
+  bool _hasNextPage = true;
 
   @override
   Future<RitualState> build() async {
-    final res = await _repo.getRituals();
-    final rituals = res.data;
+    _currentPage = 1;
+    _isLoadingMore = false;
+    _hasNextPage = true;
 
-    return RitualState(rituals: rituals);
+    final res = await _repo.getRituals(page: 1, limit: 20);
+    final rituals = res.data;
+    final pagination = res.pagination;
+    _hasNextPage = pagination?.hasNextPage ?? (rituals.length >= 20);
+
+    return RitualState(
+      rituals: rituals,
+      pagination: pagination,
+    );
+  }
+
+  Future<void> loadMore() async {
+    final current = state.value;
+    if (current == null || _isLoadingMore || !_hasNextPage) return;
+
+    _isLoadingMore = true;
+    state = AsyncData(current.copyWith(isLoadingMore: true));
+
+    try {
+      final nextPage = _currentPage + 1;
+      final res = await _repo.getRituals(page: nextPage, limit: 20);
+      final newRituals = res.data;
+      final pagination = res.pagination;
+
+      _currentPage = nextPage;
+      _hasNextPage = pagination?.hasNextPage ?? (newRituals.isNotEmpty);
+
+      final existingIds = current.rituals.map((r) => r.id).toSet();
+      final filteredNew =
+          newRituals.where((r) => !existingIds.contains(r.id)).toList();
+      final updatedRituals = [...current.rituals, ...filteredNew];
+
+      state = AsyncData(
+        current.copyWith(
+          rituals: updatedRituals,
+          pagination: pagination,
+          isLoadingMore: false,
+        ),
+      );
+    } catch (e) {
+      state = AsyncData(current.copyWith(isLoadingMore: false));
+    } finally {
+      _isLoadingMore = false;
+    }
   }
 
   void searchProducts(String query) {

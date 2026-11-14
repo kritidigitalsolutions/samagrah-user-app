@@ -17,6 +17,7 @@ class BookRetualPage extends ConsumerStatefulWidget {
 
 class _BookRitualViewState extends ConsumerState<BookRetualPage> {
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   final Set<String> _expandedRitualIds = {};
 
   Future<void> _refreshRituals() {
@@ -24,7 +25,23 @@ class _BookRitualViewState extends ConsumerState<BookRetualPage> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_scrollController.hasClients &&
+        _scrollController.position.pixels >=
+            _scrollController.position.maxScrollExtent - 200) {
+      ref.read(ritualProvider.notifier).loadMore();
+    }
+  }
+
+  @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -202,10 +219,25 @@ class _BookRitualViewState extends ConsumerState<BookRetualPage> {
                   child: RefreshIndicator(
                     onRefresh: _refreshRituals,
                     child: ListView.builder(
+                      controller: _scrollController,
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      itemCount: rituals.length,
+                      itemCount: rituals.length + (state.isLoadingMore ? 1 : 0),
                       itemBuilder: (context, index) {
+                        if (index == rituals.length) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 16),
+                            child: Center(
+                              child: SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
                         final ritual = rituals[index];
                         final isSelected = selectedRitual?.id == ritual.id;
                         final isExpanded = _expandedRitualIds.contains(

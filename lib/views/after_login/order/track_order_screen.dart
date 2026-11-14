@@ -81,10 +81,7 @@ class TrackOrderPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildOrderContent(
-    BuildContext context,
-    TrackOrderResModel response,
-  ) {
+  Widget _buildOrderContent(BuildContext context, TrackOrderResModel response) {
     final data = response.data;
     final order = data?.order;
     final tracking = data?.tracking;
@@ -179,9 +176,7 @@ class TrackOrderPage extends ConsumerWidget {
                               style: text10(
                                 color: AppColors.button,
                                 fontWeight: FontWeight.w600,
-                              ).copyWith(
-                                decoration: TextDecoration.underline,
-                              ),
+                              ).copyWith(decoration: TextDecoration.underline),
                             ),
                           ),
                           Text(
@@ -376,7 +371,7 @@ class TrackOrderPage extends ConsumerWidget {
                     image: imageUrl.isNotEmpty
                         ? DecorationImage(
                             image: NetworkImage(imageUrl),
-                            fit: BoxFit.cover,
+                            fit: BoxFit.fill,
                           )
                         : null,
                   ),

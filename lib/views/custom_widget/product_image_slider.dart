@@ -50,7 +50,7 @@ class _ProductImageSliderState extends State<ProductImageSlider> {
               return ClipRRect(
                 child: CustomCachedImage(
                   imageUrl: cleanImage,
-                  fit: BoxFit.cover,
+                  fit: BoxFit.fill,
                   //  width: double.infinity,
                 ),
               );

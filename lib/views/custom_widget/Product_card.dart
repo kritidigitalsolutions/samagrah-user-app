@@ -23,9 +23,9 @@ class ProductCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final screenWidth = MediaQuery.of(context).size.width;
     final cardWidth = (screenWidth - 28) / 3;
-    final imageHeight = cardWidth;
+    final imageHeight = cardWidth.clamp(90.0, 120.0);
 
-    final cartState = ref.watch(cartProvider);
+    final isCartLoading = ref.watch(cartProvider.select((s) => s.isLoading));
     final quantity = ref.watch(cartQuantityProvider(product.id ?? ''));
     final cartNotifier = ref.read(cartProvider.notifier);
     final isWishlisted = ref.watch(isWishlistedProvider(product.id ?? ''));
@@ -36,11 +36,12 @@ class ProductCard extends ConsumerWidget {
 
     final hasDiscount = (product.discountPercent ?? 0) != 0;
     final inStock = product.inStock == true;
-    final brandName = (product.brand?.name ??
-            product.brandId?.name ??
-            product.details?.brand ??
-            '')
-        .trim();
+    final brandName =
+        (product.brand?.name ??
+                product.brandId?.name ??
+                product.details?.brand ??
+                '')
+            .trim();
 
     return GestureDetector(
       onTap: () => Navigator.pushNamed(
@@ -49,6 +50,7 @@ class ProductCard extends ConsumerWidget {
         arguments: product,
       ),
       child: Container(
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: AppColors.white,
           borderRadius: BorderRadius.circular(10),
@@ -69,7 +71,8 @@ class ProductCard extends ConsumerWidget {
                         top: Radius.circular(10),
                       ),
                       child: product.images.length > 1
-                          ? CarouselSlider(
+                          ? CarouselSlider.builder(
+                              itemCount: product.images.length,
                               options: CarouselOptions(
                                 autoPlay: false,
                                 viewportFraction: 1,
@@ -85,14 +88,16 @@ class ProductCard extends ConsumerWidget {
                                       index;
                                 },
                               ),
-                              items: product.images.map((img) {
+                              itemBuilder: (context, index, realIndex) {
                                 return CustomCachedImage(
                                   borderRadius: BorderRadius.zero,
-                                  imageUrl: img.replaceAll("\\", "/"),
-                                  fit: BoxFit.cover,
+                                  imageUrl: product.images[index]
+                                      .replaceAll("\\", "/")
+                                      .trim(),
+                                  fit: BoxFit.fill,
                                   width: double.infinity,
                                 );
-                              }).toList(),
+                              },
                             )
                           : CustomCachedImage(
                               borderRadius: BorderRadius.zero,
@@ -100,8 +105,9 @@ class ProductCard extends ConsumerWidget {
                                   (product.images.isNotEmpty
                                           ? product.images.first
                                           : product.thumbnail ?? '')
-                                      .replaceAll("\\", "/"),
-                              fit: BoxFit.cover,
+                                      .replaceAll("\\", "/")
+                                      .trim(),
+                              fit: BoxFit.fill,
                               width: double.infinity,
                             ),
                     ),
@@ -175,7 +181,7 @@ class ProductCard extends ConsumerWidget {
                         ? _QuantityControl(
                             quantity: quantity,
                             productId: product.id ?? '',
-                            isLoading: cartState.isLoading,
+                            isLoading: isCartLoading,
                             product: product,
                             cartNotifier: cartNotifier,
                           )
@@ -201,7 +207,7 @@ class ProductCard extends ConsumerWidget {
 
             // ── INFO SECTION ───────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.fromLTRB(7, 5, 7, 7),
+              padding: const EdgeInsets.fromLTRB(7, 4, 7, 5),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -216,12 +222,12 @@ class ProductCard extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                   ],
 
                   // Unit
                   if (product.details?.unit != null &&
-                      product.details!.unit!.isNotEmpty)
+                      product.details!.unit!.isNotEmpty) ...[
                     Text(
                       product.details!.unit!,
                       style: text10(
@@ -231,8 +237,8 @@ class ProductCard extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-
-                  const SizedBox(height: 2),
+                    const SizedBox(height: 1),
+                  ],
 
                   // Current price
                   Text(
@@ -274,7 +280,7 @@ class ProductCard extends ConsumerWidget {
                     ),
                   ],
 
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
 
                   // Title
                   Text(

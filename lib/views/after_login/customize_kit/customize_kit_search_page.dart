@@ -20,10 +20,27 @@ class CustomizePoojaKitScreen extends ConsumerStatefulWidget {
 class _CustomizePoojaKitScreenState
     extends ConsumerState<CustomizePoojaKitScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   String _searchQuery = '';
 
   @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_scrollController.hasClients &&
+        _scrollController.position.pixels >=
+            _scrollController.position.maxScrollExtent - 200) {
+      ref.read(userDraftKits.notifier).loadMore();
+    }
+  }
+
+  @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -103,9 +120,25 @@ class _CustomizePoojaKitScreenState
                       await Future.delayed(const Duration(milliseconds: 300));
                     },
                     child: ListView.builder(
+                      controller: _scrollController,
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                      itemCount: filtered.length,
+                      itemCount:
+                          filtered.length + (kitState.isLoadingMore ? 1 : 0),
                       itemBuilder: (context, index) {
+                        if (index == filtered.length) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 16),
+                            child: Center(
+                              child: SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
                         final kit = filtered[index];
                         return _buildKitCard(kit);
                       },
@@ -201,7 +234,7 @@ class _CustomizePoojaKitScreenState
                   width: double.infinity,
                   child: CustomCachedImage(
                     imageUrl: kit.image ?? '',
-                    fit: BoxFit.cover,
+                    fit: BoxFit.fill,
                   ),
                 ),
               ),

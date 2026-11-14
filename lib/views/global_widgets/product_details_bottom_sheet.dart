@@ -225,7 +225,7 @@ class ProductDetailsBottomSheet extends ConsumerWidget {
                             ),
                             SizedBox(height: 10),
                             SizedBox(
-                              height: 160,
+                              height: 250,
                               child: AnimationLimiter(
                                 key: ValueKey("${filteredProducts.length}"),
                                 child: ListView.builder(
@@ -256,7 +256,17 @@ class ProductDetailsBottomSheet extends ConsumerWidget {
                                                     ),
                                               );
                                             },
-                                            child: ProductCard(product: item),
+                                            child: SizedBox(
+                                              width: 140,
+                                              child: Padding(
+                                                padding: const EdgeInsets.only(
+                                                  right: 8,
+                                                ),
+                                                child: ProductCard(
+                                                  product: item,
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),

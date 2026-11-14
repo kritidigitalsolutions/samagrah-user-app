@@ -363,7 +363,7 @@ class _CategoryCard extends StatelessWidget {
                       imageUrl: imageUrl,
                       width: 60,
                       height: 60,
-                      fit: BoxFit.cover,
+                      fit: BoxFit.fill,
                     ),
             ),
             const SizedBox(width: 14),
@@ -531,7 +531,7 @@ class _CategoryProductsSheetState
                       imageUrl: widget.categoryImage,
                       width: 36,
                       height: 36,
-                      fit: BoxFit.cover,
+                      fit: BoxFit.fill,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -736,7 +736,7 @@ class _ProductCard extends StatelessWidget {
                     ? CustomCachedImage(
                         imageUrl: imageUrl,
                         width: double.infinity,
-                        fit: BoxFit.cover,
+                        fit: BoxFit.fill,
                       )
                     : Container(
                         color: AppColors.grey100,

@@ -20,6 +20,8 @@ class ProductState {
 
   final String selectedCategory;
   final bool isLoading;
+  final bool isLoadingMore;
+  final Pagination? pagination;
   final String? error;
 
   ProductState({
@@ -36,6 +38,8 @@ class ProductState {
     this.searchQuery = "",
     this.selectedCategory = "all",
     this.isLoading = false,
+    this.isLoadingMore = false,
+    this.pagination,
     this.error,
   });
 
@@ -53,6 +57,8 @@ class ProductState {
     String? selectedKitCategory,
     String? searchQuery,
     bool? isLoading,
+    bool? isLoadingMore,
+    Pagination? pagination,
     String? error,
   }) {
     return ProductState(
@@ -69,6 +75,8 @@ class ProductState {
       selectedKitCategory: selectedKitCategory ?? this.selectedKitCategory,
       searchQuery: searchQuery ?? this.searchQuery,
       isLoading: isLoading ?? this.isLoading,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      pagination: pagination ?? this.pagination,
       error: error,
     );
   }

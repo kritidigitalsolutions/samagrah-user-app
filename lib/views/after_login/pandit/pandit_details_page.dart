@@ -152,7 +152,7 @@ class _HeroSection extends StatelessWidget {
           imageUrl: pandit.profileImage ?? '',
           height: 300,
           width: double.infinity,
-          fit: BoxFit.cover,
+          fit: BoxFit.fill,
           borderRadius: BorderRadius.zero,
         ),
         // Bottom gradient

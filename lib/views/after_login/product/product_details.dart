@@ -575,7 +575,7 @@ class _ProductDetailsState extends ConsumerState<ProductDetails> {
                 // Similar Items — replace karo
                 SliverToBoxAdapter(
                   child: SizedBox(
-                    height: 225, // imageHeight + infoHeight
+                    height: 250, // imageHeight + infoHeight
                     child: productState.when(
                       loading: () =>
                           const Center(child: CircularProgressIndicator()),

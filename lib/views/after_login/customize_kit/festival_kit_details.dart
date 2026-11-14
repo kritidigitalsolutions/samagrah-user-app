@@ -87,7 +87,7 @@ class _FestivalKitDetailsState extends ConsumerState<FestivalKitDetails> {
                 children: [
                   CustomCachedImage(
                     imageUrl: kit.image ?? '',
-                    fit: BoxFit.cover,
+                    fit: BoxFit.fill,
                   ),
                   Container(
                     decoration: BoxDecoration(
@@ -528,7 +528,7 @@ class _FestivalKitDetailsState extends ConsumerState<FestivalKitDetails> {
                   imageUrl: imageUrl,
                   height: 56,
                   width: 56,
-                  fit: BoxFit.cover,
+                  fit: BoxFit.fill,
                 ),
               ),
               const SizedBox(width: 12),
@@ -975,7 +975,7 @@ class _CategoryProductsSheet extends ConsumerWidget {
                 child: CustomCachedImage(
                   imageUrl: product.thumbnail ?? '',
                   width: double.infinity,
-                  fit: BoxFit.cover,
+                  fit: BoxFit.fill,
                 ),
               ),
             ),
@@ -1055,7 +1055,7 @@ class _CategoryProductsSheet extends ConsumerWidget {
           imageUrl: networkImage,
           width: 18,
           height: 18,
-          fit: BoxFit.cover,
+          fit: BoxFit.fill,
         ),
       );
     } else if (imageAsset != null) {
@@ -1511,7 +1511,7 @@ class _CustomizeSheetState extends ConsumerState<_CustomizeSheet> {
               imageUrl: product?.media?.image.firstOrNull ?? '',
               height: 50,
               width: 50,
-              fit: BoxFit.cover,
+              fit: BoxFit.fill,
             ),
           ),
           const SizedBox(width: 12),
@@ -1617,7 +1617,7 @@ class _CustomizeSheetState extends ConsumerState<_CustomizeSheet> {
                   child: CustomCachedImage(
                     imageUrl: product.thumbnail ?? '',
                     width: double.infinity,
-                    fit: BoxFit.cover,
+                    fit: BoxFit.fill,
                   ),
                 ),
                 // Discount badge
@@ -1799,7 +1799,7 @@ class _CustomizeSheetState extends ConsumerState<_CustomizeSheet> {
           imageUrl: networkImage,
           width: 18,
           height: 18,
-          fit: BoxFit.cover,
+          fit: BoxFit.fill,
         ),
       );
     } else if (imageAsset != null) {

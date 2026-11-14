@@ -37,11 +37,28 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _authErrorShown = false;
+  final ScrollController _homeScrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _checkTokenValidity();
+    _homeScrollController.addListener(_onHomeScroll);
+  }
+
+  void _onHomeScroll() {
+    if (_homeScrollController.hasClients &&
+        _homeScrollController.position.pixels >=
+            _homeScrollController.position.maxScrollExtent - 200) {
+      ref.read(productProvider.notifier).loadMore();
+    }
+  }
+
+  @override
+  void dispose() {
+    _homeScrollController.removeListener(_onHomeScroll);
+    _homeScrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _checkTokenValidity() async {
@@ -397,6 +414,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       return RefreshIndicator(
                         onRefresh: _onRefresh,
                         child: ListView(
+                          controller: _homeScrollController,
                           padding: const EdgeInsets.only(bottom: 100),
                           children: [
                             _buildProductGrid(products.take(6).toList(), ref),
@@ -405,6 +423,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 context,
                                 categoryType: state.selectedCategory,
                               ),
+                            if (state.isLoadingMore) ...[
+                              const SizedBox(height: 16),
+                              const Center(
+                                child: SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       );
@@ -420,6 +450,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     return RefreshIndicator(
                       onRefresh: _onRefresh,
                       child: ListView(
+                        controller: _homeScrollController,
                         padding: const EdgeInsets.only(bottom: 100),
                         children: [
                           // ── Banners ──────────────────────────────
@@ -491,6 +522,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             if (state.allProducts.length > 6)
                               _buildViewMore(context),
                           ],
+                          if (state.isLoadingMore) ...[
+                            const SizedBox(height: 16),
+                            const Center(
+                              child: SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     );
@@ -549,7 +592,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _buildHorizontalScroll(List<Product> products) {
     final visibleProducts = products.take(6).toList();
     return SizedBox(
-      height: 228,
+      height: 250,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -572,8 +615,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final cardWidth = (constraints.maxWidth - 16 - 12) / 3;
-          final imageHeight = cardWidth;
-          const infoHeight = 105.0;
+          final imageHeight = cardWidth.clamp(90.0, 120.0);
+          const infoHeight = 122.0;
           final ratio = cardWidth / (imageHeight + infoHeight);
 
           return GridView.builder(
@@ -673,7 +716,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           imageUrl: networkImage,
           width: 18,
           height: 18,
-          fit: BoxFit.cover,
+          fit: BoxFit.fill,
         ),
       );
     } else if (imageAsset != null) {
@@ -719,7 +762,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   imageUrl: banner.image!,
                   width: double.infinity,
                   height: 120,
-                  fit: BoxFit.cover,
+                  fit: BoxFit.fill,
                 )
               : Container(
                   height: 120,

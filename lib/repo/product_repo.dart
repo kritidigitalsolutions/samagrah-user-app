@@ -23,14 +23,29 @@ class ProductRepo {
 
   // get category
 
-  Future<CategoryResModel> getCategories() async {
+  Future<CategoryResModel> getCategories({
+    int page = 1,
+    int limit = 20,
+    bool? all,
+  }) async {
     try {
       final city = await LocationStorage.getCity() ?? "Agra";
       final pincode = await LocationStorage.getPincode() ?? '';
 
-      final res = await _api.getApi(
-        '${AppUrls.category}?city=$city&pincode=$pincode',
-      );
+      final queryParams = <String>[
+        if (city.isNotEmpty) 'city=$city',
+        if (pincode.isNotEmpty) 'pincode=$pincode',
+        if (all == true) 'all=true' else ...[
+          'page=$page',
+          'limit=$limit',
+        ],
+      ].join('&');
+
+      final url = queryParams.isEmpty
+          ? AppUrls.category
+          : '${AppUrls.category}?$queryParams';
+
+      final res = await _api.getApi(url);
       return CategoryResModel.fromJson(res);
     } catch (e) {
       rethrow;
@@ -66,15 +81,31 @@ class ProductRepo {
     }
   }
 
-  Future<ProductResModel> getProducts() async {
+  Future<ProductResModel> getProducts({
+    int page = 1,
+    int limit = 20,
+    bool? all,
+  }) async {
     try {
       final token = await _getToken();
       final city = await LocationStorage.getCity() ?? "Agra";
       final pincode = await LocationStorage.getPincode() ?? '';
       _api.setToken(token);
-      final res = await _api.getApi(
-        '${AppUrls.getProduct}?city=$city&pincode=$pincode',
-      );
+
+      final queryParams = <String>[
+        if (city.isNotEmpty) 'city=$city',
+        if (pincode.isNotEmpty) 'pincode=$pincode',
+        if (all == true) 'all=true' else ...[
+          'page=$page',
+          'limit=$limit',
+        ],
+      ].join('&');
+
+      final url = queryParams.isEmpty
+          ? AppUrls.getProduct
+          : '${AppUrls.getProduct}?$queryParams';
+
+      final res = await _api.getApi(url);
       return ProductResModel.fromJson(res);
     } catch (e) {
       rethrow;

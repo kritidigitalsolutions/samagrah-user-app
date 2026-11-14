@@ -1,3 +1,6 @@
+import 'package:samagrah/model/response/pagination_model.dart';
+export 'package:samagrah/model/response/pagination_model.dart';
+
 class ProductResModel {
   ProductResModel({
     required this.success,
@@ -34,20 +37,6 @@ class Data {
       pagination: json["pagination"] == null
           ? null
           : Pagination.fromJson(json["pagination"]),
-    );
-  }
-}
-
-class Pagination {
-  Pagination({required this.totalProducts, required this.totalPages});
-
-  final int? totalProducts;
-  final int? totalPages;
-
-  factory Pagination.fromJson(Map<String, dynamic> json) {
-    return Pagination(
-      totalProducts: json["totalProducts"],
-      totalPages: json["totalPages"],
     );
   }
 }
