@@ -6,6 +6,7 @@ class NotificationListResponse {
   final int total;
   final int page;
   final int limit;
+  final int totalPages;
   final List<NotificationItem> data;
 
   NotificationListResponse({
@@ -14,19 +15,40 @@ class NotificationListResponse {
     required this.total,
     required this.page,
     required this.limit,
+    this.totalPages = 1,
     required this.data,
   });
 
   factory NotificationListResponse.fromJson(Map<String, dynamic> json) {
+    final pagination = json['pagination'] is Map<String, dynamic>
+        ? json['pagination'] as Map<String, dynamic>
+        : null;
+
+    final total = _toInt(pagination?['total'] ?? json['total']);
+    final page = _toInt(
+      pagination?['page'] ?? pagination?['currentPage'] ?? json['page'],
+      fallback: 1,
+    );
+    final limit = _toInt(
+      pagination?['limit'] ?? json['limit'],
+      fallback: 20,
+    );
+    final totalPages = _toInt(
+      pagination?['totalPages'] ?? json['totalPages'],
+      fallback: total > 0 ? ((total + limit - 1) ~/ limit) : 1,
+    );
+    final count = _toInt(pagination?['count'] ?? json['count']);
+
     return NotificationListResponse(
       success: json['success'] ?? false,
-      count: _toInt(json['count']),
-      total: _toInt(json['total']),
-      page: _toInt(json['page'], fallback: 1),
-      limit: _toInt(json['limit'], fallback: 20),
+      count: count,
+      total: total,
+      page: page,
+      limit: limit,
+      totalPages: totalPages,
       data: (json['data'] as List<dynamic>?)
-          ?.map((e) => NotificationItem.fromJson(e))
-          .toList() ??
+              ?.map((e) => NotificationItem.fromJson(e))
+              .toList() ??
           [],
     );
   }

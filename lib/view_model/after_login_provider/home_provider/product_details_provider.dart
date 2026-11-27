@@ -24,6 +24,7 @@ class ReviewState {
   final bool isLoading;
   final bool isLoadingMore;
   final String? error;
+  final String? productId;
 
   const ReviewState({
     this.reviews = const [],
@@ -32,6 +33,7 @@ class ReviewState {
     this.isLoading = false,
     this.isLoadingMore = false,
     this.error,
+    this.productId,
   });
 
   bool get hasMore =>
@@ -45,6 +47,7 @@ class ReviewState {
     bool? isLoading,
     bool? isLoadingMore,
     String? error,
+    String? productId,
   }) => ReviewState(
     reviews: reviews ?? this.reviews,
     ratings: ratings ?? this.ratings,
@@ -52,6 +55,7 @@ class ReviewState {
     isLoading: isLoading ?? this.isLoading,
     isLoadingMore: isLoadingMore ?? this.isLoadingMore,
     error: error,
+    productId: productId ?? this.productId,
   );
 }
 
@@ -62,15 +66,22 @@ class ReviewNotifier extends StateNotifier<ReviewState> {
 
   ReviewNotifier(this._repo) : super(const ReviewState());
 
-  /// First load — called automatically when product detail page opens
-  Future<void> fetchReviews(String productId, {int limit = 3}) async {
-    state = state.copyWith(isLoading: true, error: null);
+  /// First load — called when product detail page opens or review sheet opens
+  Future<void> fetchReviews(String productId, {int limit = 10}) async {
+    // If navigating to a different product, reset state
+    if (state.productId != productId) {
+      state = ReviewState(productId: productId, isLoading: true);
+    } else {
+      state = state.copyWith(isLoading: true, error: null);
+    }
     try {
       final res = await _repo.getReview(productId, 1, limit);
+      final newReviews = res.data?.reviews ?? [];
       state = state.copyWith(
         isLoading: false,
-        reviews: res.data?.reviews ?? [],
-        ratings: res.data?.ratings,
+        productId: productId,
+        reviews: newReviews,
+        ratings: res.data?.ratings ?? state.ratings,
         pagination: res.data?.pagination,
       );
     } catch (e) {
@@ -80,14 +91,26 @@ class ReviewNotifier extends StateNotifier<ReviewState> {
 
   /// Load more pages — called when bottom sheet scrolls to end
   Future<void> loadMore(String productId, {int limit = 10}) async {
-    if (!state.hasMore || state.isLoadingMore) return;
+    if (!state.hasMore || state.isLoadingMore || state.isLoading) return;
     final nextPage = (state.pagination?.currentPage ?? 1) + 1;
     state = state.copyWith(isLoadingMore: true);
     try {
       final res = await _repo.getReview(productId, nextPage, limit);
+      final incoming = res.data?.reviews ?? [];
+
+      // Avoid duplicating reviews
+      final existingIds = state.reviews
+          .map((r) => r.id)
+          .where((id) => id != null && id.isNotEmpty)
+          .toSet();
+      final deduplicated = incoming
+          .where((r) => r.id == null || !existingIds.contains(r.id))
+          .toList();
+
       state = state.copyWith(
         isLoadingMore: false,
-        reviews: [...state.reviews, ...(res.data?.reviews ?? [])],
+        reviews: [...state.reviews, ...deduplicated],
+        ratings: res.data?.ratings ?? state.ratings,
         pagination: res.data?.pagination,
       );
     } catch (e) {

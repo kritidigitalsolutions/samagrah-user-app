@@ -20,7 +20,16 @@ class ProductState {
 
   final String selectedCategory;
   final bool isLoading;
+  final bool isLoadingMore;
   final String? error;
+
+  // Pagination
+  final int currentPage;
+  final int totalPages;
+  final int totalProducts;
+  final int limit;
+
+  bool get hasMore => currentPage < totalPages;
 
   ProductState({
     this.allProducts = const [],
@@ -36,7 +45,12 @@ class ProductState {
     this.searchQuery = "",
     this.selectedCategory = "all",
     this.isLoading = false,
+    this.isLoadingMore = false,
     this.error,
+    this.currentPage = 1,
+    this.totalPages = 1,
+    this.totalProducts = 0,
+    this.limit = 10,
   });
 
   ProductState copyWith({
@@ -53,7 +67,12 @@ class ProductState {
     String? selectedKitCategory,
     String? searchQuery,
     bool? isLoading,
+    bool? isLoadingMore,
     String? error,
+    int? currentPage,
+    int? totalPages,
+    int? totalProducts,
+    int? limit,
   }) {
     return ProductState(
       allProducts: allProducts ?? this.allProducts,
@@ -69,7 +88,12 @@ class ProductState {
       selectedKitCategory: selectedKitCategory ?? this.selectedKitCategory,
       searchQuery: searchQuery ?? this.searchQuery,
       isLoading: isLoading ?? this.isLoading,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       error: error,
+      currentPage: currentPage ?? this.currentPage,
+      totalPages: totalPages ?? this.totalPages,
+      totalProducts: totalProducts ?? this.totalProducts,
+      limit: limit ?? this.limit,
     );
   }
 }

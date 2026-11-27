@@ -9,10 +9,12 @@ import 'package:samagrah/utils/components.dart';
 import 'package:samagrah/utils/service/helper_methods.dart';
 import 'package:samagrah/utils/textstyle.dart';
 import 'package:samagrah/view_model/after_login_provider/home_provider/cart_provider.dart';
+import 'package:samagrah/view_model/after_login_provider/home_provider/category_products_provider.dart';
 import 'package:samagrah/view_model/after_login_provider/home_provider/home_provider.dart';
 import 'package:samagrah/view_model/after_login_provider/home_provider/sub_category_provider.dart';
 import 'package:samagrah/view_model/after_login_provider/home_provider/wishlist_provider.dart';
 import 'package:samagrah/views/global_widgets/bottom_cart_bar.dart';
+import 'package:samagrah/views/custom_loader.dart/skeleton_widgets.dart';
 import 'package:samagrah/utils/auth_guard.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
@@ -36,6 +38,21 @@ class _TypeOfCategoryPageState extends ConsumerState<TypeOfCategoryPage> {
   String? selectedSubCategoryId;
 
   @override
+  void initState() {
+    super.initState();
+    rightController.addListener(_onRightScroll);
+  }
+
+  void _onRightScroll() {
+    if (rightController.position.pixels >=
+        rightController.position.maxScrollExtent - 200) {
+      ref
+          .read(categoryProductsProvider(widget.categoryType).notifier)
+          .loadMore();
+    }
+  }
+
+  @override
   void dispose() {
     leftController.dispose();
     rightController.dispose();
@@ -44,7 +61,9 @@ class _TypeOfCategoryPageState extends ConsumerState<TypeOfCategoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final productState = ref.watch(productProvider);
+    final categoryState = ref.watch(
+      categoryProductsProvider(widget.categoryType),
+    );
     final subCategoryAsync = ref.watch(subCategoryProvider);
 
     return Scaffold(
@@ -66,25 +85,103 @@ class _TypeOfCategoryPageState extends ConsumerState<TypeOfCategoryPage> {
           ),
         ],
       ),
-      body: productState.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => const Center(child: Text("Something went wrong")),
-        data: (state) {
-          List<Product> sourceProducts = widget.categoryType == "allItems"
-              ? state.allProducts
-              : state.allProducts
-                    .where(
-                      (p) => (p.categoryId?.id ?? '') == widget.categoryType,
-                    )
-                    .toList();
+      body: categoryState.isLoading && categoryState.products.isEmpty
+          ? _buildCategorySkeleton(subCategoryAsync)
+          : categoryState.error != null && categoryState.products.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        "Something went wrong",
+                        style: text14(color: AppColors.error),
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton(
+                        onPressed: () => ref
+                            .read(
+                              categoryProductsProvider(
+                                widget.categoryType,
+                              ).notifier,
+                            )
+                            .refresh(),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.button,
+                        ),
+                        child: Text("Retry", style: text13(color: AppColors.white)),
+                      ),
+                    ],
+                  ),
+                )
+              : subCategoryAsync.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => _buildLayout(
+                    categoryState.products,
+                    [],
+                    categoryState.isLoadingMore,
+                    error: categoryState.error,
+                  ),
+                  data: (subCategories) => _buildLayout(
+                    categoryState.products,
+                    subCategories,
+                    categoryState.isLoadingMore,
+                    error: categoryState.error,
+                  ),
+                ),
+    );
+  }
 
-          return subCategoryAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => _buildLayout(sourceProducts, []),
-            data: (subCategories) =>
-                _buildLayout(sourceProducts, subCategories),
-          );
-        },
+  Widget _buildCategorySkeleton(
+    AsyncValue<List<SubCategoryData>> subCategoryAsync,
+  ) {
+    return SafeArea(
+      child: Stack(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              subCategoryAsync.when(
+                data: (subCategories) =>
+                    _buildSubCategoryList(subCategories),
+                loading: () => SizedBox(
+                  width: 80,
+                  child: ShimmerLoading(
+                    child: ListView.separated(
+                      padding: const EdgeInsets.only(top: 12),
+                      itemCount: 6,
+                      separatorBuilder: (context, index) => const SizedBox(height: 16),
+                      itemBuilder: (context, index) => const Column(
+                        children: [
+                          SkeletonBox.circle(size: 48),
+                          SizedBox(height: 6),
+                          SkeletonBox(height: 9, width: 44, borderRadius: 3),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                error: (error, stack) => const SizedBox(width: 80),
+              ),
+              Container(
+                width: 1,
+                color: AppColors.grey200,
+                margin: const EdgeInsets.symmetric(vertical: 10),
+              ),
+              const Expanded(
+                child: ProductGridSkeleton(
+                  crossAxisCount: 2,
+                  childAspectRatio: 0.56,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                  itemCount: 6,
+                  padding: EdgeInsets.fromLTRB(8, 8, 8, 0),
+                ),
+              ),
+            ],
+          ),
+          const BottomCartBar(),
+        ],
       ),
     );
   }
@@ -92,7 +189,9 @@ class _TypeOfCategoryPageState extends ConsumerState<TypeOfCategoryPage> {
   Widget _buildLayout(
     List<Product> sourceProducts,
     List<SubCategoryData> subCategories,
-  ) {
+    bool isLoadingMore, {
+    String? error,
+  }) {
     final visibleSubCategories = _visibleSubCategories(
       sourceProducts,
       subCategories,
@@ -110,23 +209,35 @@ class _TypeOfCategoryPageState extends ConsumerState<TypeOfCategoryPage> {
               .where((p) => (p.subCategoryId?.id ?? '') == selectedSubCategoryId)
               .toList();
 
-    return SafeArea(
-      child: Stack(
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildSubCategoryList(visibleSubCategories),
-              Container(
-                width: 1,
-                color: AppColors.grey200,
-                margin: const EdgeInsets.symmetric(vertical: 10),
-              ),
-              _buildProductGrid(filteredProducts),
-            ],
-          ),
-          const BottomCartBar(),
-        ],
+    return RefreshIndicator(
+      color: AppColors.button,
+      onRefresh: () async {
+        await ref
+            .read(categoryProductsProvider(widget.categoryType).notifier)
+            .refresh();
+      },
+      child: SafeArea(
+        child: Stack(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildSubCategoryList(visibleSubCategories),
+                Container(
+                  width: 1,
+                  color: AppColors.grey200,
+                  margin: const EdgeInsets.symmetric(vertical: 10),
+                ),
+                _buildProductGrid(
+                  filteredProducts,
+                  isLoadingMore: isLoadingMore,
+                  error: error,
+                ),
+              ],
+            ),
+            const BottomCartBar(),
+          ],
+        ),
       ),
     );
   }
@@ -243,7 +354,11 @@ class _TypeOfCategoryPageState extends ConsumerState<TypeOfCategoryPage> {
     );
   }
 
-  Widget _buildProductGrid(List<Product> products) {
+  Widget _buildProductGrid(
+    List<Product> products, {
+    bool isLoadingMore = false,
+    String? error,
+  }) {
     if (products.isEmpty) {
       return Expanded(
         child: Center(
@@ -292,6 +407,45 @@ class _TypeOfCategoryPageState extends ConsumerState<TypeOfCategoryPage> {
               itemBuilder: (context, index) =>
                   _BlinkitCard(product: products[index]),
             ),
+            if (isLoadingMore)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.button),
+                ),
+              ),
+            if (error != null && !isLoadingMore)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Center(
+                  child: Column(
+                    children: [
+                      Text(
+                        "Failed to load more products",
+                        style: text12(color: AppColors.grey500),
+                      ),
+                      const SizedBox(height: 6),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.button,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                        ),
+                        onPressed: () => ref
+                            .read(
+                              categoryProductsProvider(widget.categoryType)
+                                  .notifier,
+                            )
+                            .loadMore(),
+                        child: const Text("Retry"),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             const SizedBox(height: 80),
           ],
         ),

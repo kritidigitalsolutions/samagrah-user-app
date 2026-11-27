@@ -39,15 +39,24 @@ class Data {
 }
 
 class Pagination {
-  Pagination({required this.totalProducts, required this.totalPages});
+  Pagination({
+    required this.totalProducts,
+    required this.totalPages,
+    this.currentPage,
+    this.limit,
+  });
 
   final int? totalProducts;
   final int? totalPages;
+  final int? currentPage;
+  final int? limit;
 
   factory Pagination.fromJson(Map<String, dynamic> json) {
     return Pagination(
-      totalProducts: json["totalProducts"],
+      totalProducts: json["totalProducts"] ?? json["total"],
       totalPages: json["totalPages"],
+      currentPage: json["currentPage"] ?? json["page"],
+      limit: json["limit"],
     );
   }
 }
@@ -106,8 +115,25 @@ class Product {
   final bool? isRitualItems;
 
   factory Product.fromJson(Map<String, dynamic> json) {
+    final flags = json["flags"] is Map<String, dynamic>
+        ? json["flags"] as Map<String, dynamic>
+        : (json["flags"] is Map
+            ? Map<String, dynamic>.from(json["flags"] as Map)
+            : null);
+
+    bool? parseBool(dynamic val) {
+      if (val == null) return null;
+      if (val is bool) return val;
+      if (val is num) return val == 1;
+      if (val is String) {
+        final lower = val.toLowerCase().trim();
+        return lower == 'true' || lower == '1' || lower == 'yes';
+      }
+      return false;
+    }
+
     return Product(
-      id: json["id"],
+      id: json["id"]?.toString() ?? json["_id"]?.toString(),
       itemCode: json["itemCode"],
       title: json["title"],
       description: json["description"],
@@ -137,18 +163,22 @@ class Product {
           ? null
           : BrandId.fromJson(json["brandId"]),
       brand: json["brand"] == null ? null : Brand.fromJson(json["brand"]),
-      inStock: json["inStock"],
+      inStock: json["inStock"] is bool ? json["inStock"] : parseBool(json["inStock"]),
       review: json["review"] == null
           ? null
           : ProductReview.fromJson(json["review"]),
       ratings: json["ratings"] == null
           ? null
           : Ratings.fromJson(json["ratings"]),
-      isRecommended: json["isRecommended"],
-      isMostPoojaEssentials: json["isMostPoojaEssentials"],
-      isMostUsed: json["isMostUsed"],
-      isEveryDayRitual: json["isEveryDayRitual"],
-      isRitualItems: json["isRitualItems"],
+      isRecommended: parseBool(flags?["isRecommended"] ?? json["isRecommended"]),
+      isMostPoojaEssentials: parseBool(
+        flags?["isMostPoojaEssentials"] ?? json["isMostPoojaEssentials"],
+      ),
+      isMostUsed: parseBool(flags?["isMostUsed"] ?? json["isMostUsed"]),
+      isEveryDayRitual: parseBool(
+        flags?["isEveryDayRitual"] ?? json["isEveryDayRitual"],
+      ),
+      isRitualItems: parseBool(flags?["isRitualItems"] ?? json["isRitualItems"]),
     );
   }
 }

@@ -36,6 +36,7 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
         isLoading: false,
         notifications: res.data,
         total: res.total,
+        totalPages: res.totalPages,
         page: 1,
         hasMore: _hasMore(res, loadedCount: res.data.length),
       );
@@ -55,12 +56,23 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
         page: nextPage,
         limit: _pageLimit,
       );
-      final merged = [...state.notifications, ...res.data];
+
+      // Prevent duplicate notification entries
+      final existingIds = state.notifications
+          .map((n) => n.id)
+          .where((id) => id.isNotEmpty)
+          .toSet();
+      final deduplicated = res.data
+          .where((n) => n.id.isEmpty || !existingIds.contains(n.id))
+          .toList();
+
+      final merged = [...state.notifications, ...deduplicated];
       state = state.copyWith(
         isLoadingMore: false,
         notifications: merged,
         page: nextPage,
         total: res.total,
+        totalPages: res.totalPages,
         hasMore: _hasMore(res, loadedCount: merged.length),
       );
     } catch (e) {
@@ -69,6 +81,9 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
   }
 
   bool _hasMore(NotificationListResponse res, {required int loadedCount}) {
+    if (res.totalPages > 0) {
+      return res.page < res.totalPages;
+    }
     if (res.total > 0) return loadedCount < res.total;
     final limit = res.limit > 0 ? res.limit : _pageLimit;
     return res.data.length >= limit;
@@ -145,6 +160,7 @@ class NotificationState {
   final NotificationFilter filter;
   final int page;
   final int total;
+  final int totalPages;
   final bool hasMore;
 
   const NotificationState({
@@ -155,6 +171,7 @@ class NotificationState {
     this.filter = NotificationFilter.all,
     this.page = 1,
     this.total = 0,
+    this.totalPages = 1,
     this.hasMore = false,
   });
 
@@ -168,6 +185,7 @@ class NotificationState {
     NotificationFilter? filter,
     int? page,
     int? total,
+    int? totalPages,
     bool? hasMore,
   }) {
     return NotificationState(
@@ -178,6 +196,7 @@ class NotificationState {
       filter: filter ?? this.filter,
       page: page ?? this.page,
       total: total ?? this.total,
+      totalPages: totalPages ?? this.totalPages,
       hasMore: hasMore ?? this.hasMore,
     );
   }

@@ -8,12 +8,39 @@ import 'package:samagrah/utils/custom_snackbar.dart';
 import 'package:samagrah/utils/service/helper_methods.dart';
 import 'package:samagrah/utils/textstyle.dart';
 import 'package:samagrah/view_model/after_login_provider/wallet_provider/wallet_provider.dart';
+import 'package:samagrah/views/custom_loader.dart/skeleton_widgets.dart';
 
-class MyWalletScreen extends ConsumerWidget {
+class MyWalletScreen extends ConsumerStatefulWidget {
   const MyWalletScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyWalletScreen> createState() => _MyWalletScreenState();
+}
+
+class _MyWalletScreenState extends ConsumerState<MyWalletScreen> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      ref.read(walletTransactionsProvider.notifier).loadMore();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final offerAsync = ref.watch(offerProvider);
     final walletAsync = ref.watch(walletProvider);
 
@@ -46,9 +73,13 @@ class MyWalletScreen extends ConsumerWidget {
         onRefresh: () async {
           ref.invalidate(walletProvider);
           ref.invalidate(offerProvider);
-          await ref.read(walletProvider.future);
+          await Future.wait([
+            ref.read(walletProvider.future),
+            ref.read(walletTransactionsProvider.notifier).refresh(),
+          ]);
         },
         child: SingleChildScrollView(
+          controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -98,37 +129,65 @@ class MyWalletScreen extends ConsumerWidget {
               // ── Activity ───────────────────────────────────────────────
               _SectionHeader(
                 title: 'Wallet Activity',
-                actionLabel: 'See all',
+                actionLabel: '',
                 onAction: () {},
               ),
 
-              walletAsync.when(
-                loading: () => const _ShimmerBox(height: 200),
-                error: (_, _) =>
-                    _ErrorText(message: "Transactions load nahi ho paye"),
-                data: (walletData) {
-                  final transactions = walletData.data?.transactions ?? [];
-                  if (transactions.isEmpty) {
-                    return _EmptyText(message: "Koi transaction nahi mila");
+              Builder(
+                builder: (context) {
+                  final txState = ref.watch(walletTransactionsProvider);
+
+                  if (txState.isLoading && txState.transactions.isEmpty) {
+                    return const WalletTransactionSkeleton(itemCount: 4);
                   }
-                  return ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: transactions.length,
-                    itemBuilder: (_, i) {
-                      final tx = transactions[i];
-                      final isCredit = tx.type?.toLowerCase() == "credit";
-                      final date = tx.updatedAt != null
-                          ? DateFormat('dd MMM yyyy').format(tx.updatedAt!)
-                          : "—";
-                      return _TransactionItem(
-                        title: tx.source ?? "Wallet Transaction",
-                        date: date,
-                        amount: "${isCredit ? '+' : '-'}₹${tx.amount ?? 0}",
-                        isCredit: isCredit,
-                      );
-                    },
+
+                  if (txState.error != null && txState.transactions.isEmpty) {
+                    return _ErrorText(
+                      message: "Transactions load nahi ho paye",
+                      onRetry: () =>
+                          ref.read(walletTransactionsProvider.notifier).refresh(),
+                    );
+                  }
+
+                  final transactions = txState.transactions;
+                  if (transactions.isEmpty) {
+                    return const _EmptyText(message: "Koi transaction nahi mila");
+                  }
+
+                  return Column(
+                    children: [
+                      ListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount:
+                            transactions.length + (txState.isLoadingMore ? 1 : 0),
+                        itemBuilder: (_, i) {
+                          if (i == transactions.length) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 16),
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                  color: AppColors.button,
+                                ),
+                              ),
+                            );
+                          }
+
+                          final tx = transactions[i];
+                          final isCredit = tx.type?.toLowerCase() == "credit";
+                          final date = tx.updatedAt != null
+                              ? DateFormat('dd MMM yyyy').format(tx.updatedAt!)
+                              : "—";
+                          return _TransactionItem(
+                            title: tx.source ?? "Wallet Transaction",
+                            date: date,
+                            amount: "${isCredit ? '+' : '-'}₹${tx.amount ?? 0}",
+                            isCredit: isCredit,
+                          );
+                        },
+                      ),
+                    ],
                   );
                 },
               ),
@@ -630,17 +689,13 @@ class _ShimmerBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: height,
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: AppColors.grey100,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: const Center(
-        child: CircularProgressIndicator(
-          color: AppColors.button,
-          strokeWidth: 2,
+    return ShimmerLoading(
+      child: Container(
+        height: height,
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(16),
         ),
       ),
     );
@@ -649,14 +704,33 @@ class _ShimmerBox extends StatelessWidget {
 
 class _ErrorText extends StatelessWidget {
   final String message;
-  const _ErrorText({required this.message});
+  final VoidCallback? onRetry;
+  const _ErrorText({required this.message, this.onRetry});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Center(
-        child: Text(message, style: text13(color: AppColors.error)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message, style: text13(color: AppColors.error)),
+            if (onRetry != null) ...[
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: onRetry,
+                child: Text(
+                  'Retry',
+                  style: text13(
+                    color: AppColors.button,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

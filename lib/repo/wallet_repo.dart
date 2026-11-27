@@ -27,11 +27,11 @@ class WalletRepo {
 
   // ================================ get wallet ======================
 
-  Future<WalletResModel> getWallet() async {
+  Future<WalletResModel> getWallet({int page = 1, int limit = 20}) async {
     try {
       final token = await _getToken();
       _api.setToken(token);
-      final res = await _api.getApi(AppUrls.wallet);
+      final res = await _api.getApi('${AppUrls.wallet}?page=$page&limit=$limit');
       return WalletResModel.fromJson(res);
     } catch (e) {
       rethrow;

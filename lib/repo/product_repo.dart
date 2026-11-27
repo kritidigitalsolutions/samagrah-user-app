@@ -66,15 +66,40 @@ class ProductRepo {
     }
   }
 
-  Future<ProductResModel> getProducts() async {
+  Future<ProductResModel> getProducts({
+    int page = 1,
+    int limit = 10,
+    String? categoryId,
+    String? search,
+    String? city,
+    String? pincode,
+  }) async {
     try {
       final token = await _getToken();
-      final city = await LocationStorage.getCity() ?? "Agra";
-      final pincode = await LocationStorage.getPincode() ?? '';
+      final activeCity = city ?? await LocationStorage.getCity() ?? "Agra";
+      final activePincode = pincode ?? await LocationStorage.getPincode() ?? '';
       _api.setToken(token);
-      final res = await _api.getApi(
-        '${AppUrls.getProduct}?city=$city&pincode=$pincode',
-      );
+
+      final queryParams = <String, String>{
+        'city': activeCity,
+        'page': page.toString(),
+        'limit': limit.toString(),
+      };
+      if (activePincode.isNotEmpty) {
+        queryParams['pincode'] = activePincode;
+      }
+      if (categoryId != null && categoryId.isNotEmpty && categoryId != 'all') {
+        queryParams['category'] = categoryId;
+      }
+      if (search != null && search.trim().isNotEmpty) {
+        queryParams['search'] = search.trim();
+      }
+
+      final uri = Uri.parse(AppUrls.getProduct)
+          .replace(queryParameters: queryParams)
+          .toString();
+
+      final res = await _api.getApi(uri);
       return ProductResModel.fromJson(res);
     } catch (e) {
       rethrow;

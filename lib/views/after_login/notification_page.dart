@@ -4,6 +4,8 @@ import 'package:samagrah/res/app_colors.dart';
 import 'package:samagrah/utils/components.dart';
 import 'package:samagrah/utils/textstyle.dart';
 
+import 'package:samagrah/views/custom_loader.dart/skeleton_widgets.dart';
+
 import '../../model/response/notification_list_res.dart';
 import '../../view_model/after_login_provider/home_provider/notification_provider.dart';
 
@@ -87,7 +89,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
           _buildFilterBar(state.filter),
           Expanded(
             child: state.isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? const NotificationListSkeleton(itemCount: 6)
                 : state.error != null && state.notifications.isEmpty
                 ? _buildError()
                 : state.notifications.isEmpty

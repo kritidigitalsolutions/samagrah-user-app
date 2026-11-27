@@ -10,6 +10,7 @@ import 'package:samagrah/view_model/after_login_provider/home_provider/product_d
 import 'package:samagrah/views/custom_widget/Product_card.dart';
 import 'package:samagrah/views/custom_widget/product_image_slider.dart';
 import 'package:samagrah/views/custom_widget/rating_summary_widget.dart';
+import 'package:samagrah/views/custom_loader.dart/skeleton_widgets.dart';
 
 class ProductDetailsBottomSheet extends ConsumerWidget {
   final String productId;
@@ -33,7 +34,7 @@ class ProductDetailsBottomSheet extends ConsumerWidget {
           ),
           child: asyncProduct.when(
             /// 🔄 LOADING
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const ProductDetailsSkeleton(),
 
             /// ❌ ERROR
             error: (e, _) => Center(

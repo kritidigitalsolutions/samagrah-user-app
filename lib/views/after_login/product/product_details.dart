@@ -18,6 +18,7 @@ import 'package:samagrah/views/custom_widget/product_image_slider.dart';
 import 'package:samagrah/views/custom_widget/rating_summary_widget.dart';
 import 'package:samagrah/utils/auth_guard.dart';
 import 'package:samagrah/views/global_widgets/bottom_cart_bar.dart';
+import 'package:samagrah/views/custom_loader.dart/skeleton_widgets.dart';
 
 class ProductDetails extends ConsumerStatefulWidget {
   const ProductDetails({super.key});
@@ -34,7 +35,7 @@ class _ProductDetailsState extends ConsumerState<ProductDetails> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
           .read(reviewProvider.notifier)
-          .fetchReviews(product.id ?? '', limit: 3);
+          .fetchReviews(product.id ?? '', limit: 10);
     });
   }
 
@@ -605,8 +606,23 @@ class _ProductDetailsState extends ConsumerState<ProductDetails> {
                       return SizedBox(
                         height: scrollHeight,
                         child: productState.when(
-                          loading: () =>
-                              const Center(child: CircularProgressIndicator()),
+                          loading: () => ShimmerLoading(
+                            child: ListView.builder(
+                              scrollDirection: Axis.horizontal,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              itemCount: 4,
+                              itemBuilder: (context, index) => SizedBox(
+                                width: cardWidth,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ProductCardSkeleton(
+                                    imageHeight: imageHeight,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                           error: (e, _) =>
                               const Center(child: Text('Something went wrong')),
                           data: (state) {

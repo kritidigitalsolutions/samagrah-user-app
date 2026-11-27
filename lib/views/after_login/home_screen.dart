@@ -21,7 +21,7 @@ import 'package:samagrah/view_model/after_login_provider/home_provider/category_
 import 'package:samagrah/view_model/after_login_provider/home_provider/home_provider.dart';
 import 'package:samagrah/view_model/after_login_provider/home_provider/pending_review_provider.dart';
 import 'package:samagrah/views/after_login/product/daliy_pooja_essential_page.dart';
-import 'package:samagrah/views/custom_loader.dart/product_loader.dart';
+import 'package:samagrah/views/custom_loader.dart/skeleton_widgets.dart';
 import 'package:samagrah/views/custom_widget/Product_card.dart';
 import 'package:samagrah/views/custom_widget/pending_review_card.dart';
 import 'package:samagrah/views/global_widgets/bottom_cart_bar.dart';
@@ -38,11 +38,26 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _authErrorShown = false;
+  final ScrollController _homeScrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _checkTokenValidity();
+    _homeScrollController.addListener(_onHomeScroll);
+  }
+
+  void _onHomeScroll() {
+    if (_homeScrollController.position.pixels >=
+        _homeScrollController.position.maxScrollExtent - 200) {
+      ref.read(productProvider.notifier).loadMore();
+    }
+  }
+
+  @override
+  void dispose() {
+    _homeScrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _checkTokenValidity() async {
@@ -440,11 +455,59 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               // ── Products Area ────────────────────────────────────────
               Expanded(
                 child: productState.when(
-                  loading: () => const ProductListingSkeleton(),
-                  error: (e, _) =>
-                      const Center(child: Text("Something went wrong")),
+                  skipLoadingOnReload: false,
+                  skipLoadingOnRefresh: false,
+                  loading: () => selectedCategory != 'all'
+                      ? RefreshIndicator(
+                          onRefresh: _onRefresh,
+                          child: const ProductGridSkeleton(
+                            crossAxisCount: 3,
+                            itemCount: 6,
+                            padding: EdgeInsets.fromLTRB(16, 8, 16, 100),
+                            shrinkWrap: false,
+                            physics: AlwaysScrollableScrollPhysics(),
+                          ),
+                        )
+                      : _buildHomeLoadingSkeleton(bannerAsync),
+                  error: (e, _) => Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          "Something went wrong",
+                          style: text14(color: AppColors.grey600),
+                        ),
+                        const SizedBox(height: 8),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.button,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () => ref.invalidate(productProvider),
+                          child: const Text("Retry"),
+                        ),
+                      ],
+                    ),
+                  ),
                   data: (state) {
                     final isFiltered = state.selectedCategory != 'all';
+                    final isLoadingData =
+                        productState.isLoading || state.isLoading;
+
+                    if (isLoadingData) {
+                      return isFiltered
+                          ? RefreshIndicator(
+                              onRefresh: _onRefresh,
+                              child: const ProductGridSkeleton(
+                                crossAxisCount: 3,
+                                itemCount: 6,
+                                padding: EdgeInsets.fromLTRB(16, 8, 16, 100),
+                                shrinkWrap: false,
+                                physics: AlwaysScrollableScrollPhysics(),
+                              ),
+                            )
+                          : _buildHomeLoadingSkeleton(bannerAsync);
+                    }
 
                     // ── Filtered: flat grid ──────────────────────────
                     if (isFiltered) {
@@ -455,13 +518,52 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       return RefreshIndicator(
                         onRefresh: _onRefresh,
                         child: ListView(
+                          controller: _homeScrollController,
                           padding: const EdgeInsets.only(bottom: 100),
                           children: [
-                            _buildProductGrid(products.take(6).toList(), ref),
+                            _buildProductGrid(products, ref),
                             if (products.length > 6)
                               _buildViewMore(
                                 context,
                                 categoryType: state.selectedCategory,
+                              ),
+                            if (state.isLoadingMore)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 16),
+                                child: Center(
+                                  child: CircularProgressIndicator(
+                                    color: AppColors.button,
+                                  ),
+                                ),
+                              ),
+                            if (state.error != null && !state.isLoadingMore)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                child: Center(
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        "Failed to load more products",
+                                        style: text12(color: AppColors.grey500),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppColors.button,
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 8,
+                                          ),
+                                        ),
+                                        onPressed: () => ref
+                                            .read(productProvider.notifier)
+                                            .loadMore(),
+                                        child: const Text("Retry"),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                           ],
                         ),
@@ -478,29 +580,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     return RefreshIndicator(
                       onRefresh: _onRefresh,
                       child: ListView(
+                        controller: _homeScrollController,
                         padding: const EdgeInsets.only(bottom: 100),
                         children: [
                           // ── Banners ──────────────────────────────
-                          bannerAsync.when(
-                            data: (res) => CarouselSlider(
-                              options: CarouselOptions(
-                                height: 120,
-                                autoPlay: true,
-
-                                enlargeCenterPage: true,
-                                viewportFraction: 1,
-                                autoPlayInterval: const Duration(seconds: 6),
-                              ),
-                              items: res.data
-                                  .map((b) => poojaOfferBanner(b))
-                                  .toList(),
-                            ),
-                            loading: () => const SizedBox(
-                              height: 120,
-                              child: Center(child: CircularProgressIndicator()),
-                            ),
-                            error: (e, _) => const SizedBox.shrink(),
-                          ),
+                          _buildBanners(bannerAsync),
                           const SizedBox(height: 12),
 
                           if (hasSections) ...[
@@ -526,29 +610,93 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ],
 
                             // ── Pooja Essentials (grid) ─────────────
-                            if (state.poojaEssentials.isNotEmpty) ...[
-                              _buildSectionHeader(
-                                '🛕 Puja Essentials',
-                                context,
-                              ),
-                              _buildProductGrid(
-                                state.poojaEssentials.take(6).toList(),
-                                ref,
-                              ),
-                              if (state.poojaEssentials.length > 6)
+                            // If poojaEssentials has items, display them.
+                            // If poojaEssentials has <= 1 item while allProducts has more items,
+                            // fall back to allProducts so the entire catalog is displayed!
+                            () {
+                              final essentials = (state.poojaEssentials.length > 1)
+                                  ? state.poojaEssentials
+                                  : (state.allProducts.isNotEmpty
+                                      ? state.allProducts
+                                      : state.poojaEssentials);
+                              if (essentials.isEmpty) return const SizedBox.shrink();
+
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _buildSectionHeader(
+                                    '🛕 Puja Essentials',
+                                    context,
+                                  ),
+                                  _buildProductGrid(essentials, ref),
+                                  if (essentials.length > 6)
+                                    _buildViewMore(context),
+                                  const SizedBox(height: 16),
+                                ],
+                              );
+                            }(),
+
+                            // ── All Products (when poojaEssentials is a distinct subset) ──
+                            if (state.poojaEssentials.length > 1 &&
+                                state.allProducts.length > state.poojaEssentials.length) ...[
+                              _buildSectionHeader('All Products', context),
+                              _buildProductGrid(state.allProducts, ref),
+                              if (state.allProducts.length > 6)
                                 _buildViewMore(context),
                               const SizedBox(height: 16),
                             ],
-                          ] else ...[
+                          ] else if (state.allProducts.isNotEmpty) ...[
                             // ── Fallback: All Products grid ──────────
                             _buildSectionHeader('All Products', context),
-                            _buildProductGrid(
-                              state.allProducts.take(6).toList(),
-                              ref,
-                            ),
+                            _buildProductGrid(state.allProducts, ref),
                             if (state.allProducts.length > 6)
                               _buildViewMore(context),
+                          ] else ...[
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 40),
+                              child: Center(
+                                child: Text("No Products Found"),
+                              ),
+                            ),
                           ],
+                          if (state.isLoadingMore)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 16),
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                  color: AppColors.button,
+                                ),
+                              ),
+                            ),
+                          if (state.error != null && !state.isLoadingMore)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Center(
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      "Failed to load more products",
+                                      style: text12(color: AppColors.grey500),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppColors.button,
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 8,
+                                        ),
+                                      ),
+                                      onPressed: () => ref
+                                          .read(productProvider.notifier)
+                                          .loadMore(),
+                                      child: const Text("Retry"),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     );
@@ -570,6 +718,60 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.invalidate(categoryProvider);
     ref.invalidate(pendingReviewProvider);
     await ref.read(productProvider.future);
+  }
+
+  // ── Banners Widget (safe, reusable, handles empty banner list) ───────────
+  Widget _buildBanners(AsyncValue<BannerResModel> bannerAsync) {
+    return bannerAsync.when(
+      data: (res) {
+        if (res.data.isEmpty) return const SizedBox.shrink();
+        return CarouselSlider(
+          options: CarouselOptions(
+            height: 120,
+            autoPlay: res.data.length > 1,
+            enlargeCenterPage: true,
+            viewportFraction: 1,
+            autoPlayInterval: const Duration(seconds: 6),
+          ),
+          items: res.data.map((b) => poojaOfferBanner(b)).toList(),
+        );
+      },
+      loading: () => ShimmerLoading(
+        child: Container(
+          height: 120,
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+      ),
+      error: (e, _) => const SizedBox.shrink(),
+    );
+  }
+
+  // ── Home Loading Skeleton ──────────────────────────────────────────────────
+  Widget _buildHomeLoadingSkeleton(AsyncValue<BannerResModel> bannerAsync) {
+    return RefreshIndicator(
+      onRefresh: _onRefresh,
+      child: ListView(
+        controller: _homeScrollController,
+        padding: const EdgeInsets.only(bottom: 100),
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _buildBanners(bannerAsync),
+          const SizedBox(height: 12),
+          _buildSectionHeader('🛕 Puja Essentials', context),
+          const ProductGridSkeleton(
+            crossAxisCount: 3,
+            itemCount: 6,
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            shrinkWrap: true,
+            physics: NeverScrollableScrollPhysics(),
+          ),
+        ],
+      ),
+    );
   }
 
   // ── Section Header ─────────────────────────────────────────────────────────

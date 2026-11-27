@@ -5,7 +5,9 @@ import 'package:samagrah/res/app_colors.dart';
 import 'package:samagrah/utils/components.dart';
 import 'package:samagrah/utils/textstyle.dart';
 import 'package:samagrah/view_model/after_login_provider/home_provider/home_provider.dart';
+import 'package:samagrah/view_model/after_login_provider/home_provider/search_products_provider.dart';
 import 'package:samagrah/views/custom_widget/Product_card.dart';
+import 'package:samagrah/views/custom_loader.dart/skeleton_widgets.dart';
 import 'package:samagrah/views/global_widgets/bottom_cart_bar.dart';
 
 class SearchProductPage extends ConsumerStatefulWidget {
@@ -17,22 +19,39 @@ class SearchProductPage extends ConsumerStatefulWidget {
 
 class _SearchProductPageState extends ConsumerState<SearchProductPage> {
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   String _currentQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      ref.read(searchProductsProvider.notifier).loadMore();
+    }
+  }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
   void _performSearch(String query) {
     setState(() => _currentQuery = query);
+    ref.read(searchProductsProvider.notifier).onQueryChanged(query);
+    // Backward compatibility for anything watching productState.searchResults
     ref.read(productProvider.notifier).searchProducts(query);
   }
 
   @override
   Widget build(BuildContext context) {
-    final productState = ref.watch(productProvider);
+    final searchState = ref.watch(searchProductsProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -85,15 +104,8 @@ class _SearchProductPageState extends ConsumerState<SearchProductPage> {
 
               // ====================== Search Results ======================
               Expanded(
-                child: productState.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (e, _) =>
-                      const Center(child: Text("Something went wrong")),
-                  data: (state) {
-                    final results =
-                        state.searchResults; // search results yahan aayenge
-
+                child: Builder(
+                  builder: (context) {
                     if (_currentQuery.isEmpty) {
                       return Center(
                         child: Column(
@@ -113,6 +125,48 @@ class _SearchProductPageState extends ConsumerState<SearchProductPage> {
                         ),
                       );
                     }
+
+                    if (searchState.isLoading && searchState.products.isEmpty) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 4),
+                        child: ProductGridSkeleton(
+                          crossAxisCount: 3,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                          itemCount: 6,
+                          padding: EdgeInsets.fromLTRB(8, 8, 8, 80),
+                        ),
+                      );
+                    }
+
+                    if (searchState.error != null && searchState.products.isEmpty) {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              "Could not load search results",
+                              style: text14(color: AppColors.error),
+                            ),
+                            const SizedBox(height: 12),
+                            ElevatedButton(
+                              onPressed: () => ref
+                                  .read(searchProductsProvider.notifier)
+                                  .retry(),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.button,
+                              ),
+                              child: Text(
+                                "Retry",
+                                style: text13(color: AppColors.white),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    final results = searchState.products;
 
                     if (results.isEmpty) {
                       return Center(
@@ -141,13 +195,17 @@ class _SearchProductPageState extends ConsumerState<SearchProductPage> {
                     }
 
                     // ====================== Results Grid ======================
+                    final countDisplay = searchState.totalProducts > 0
+                        ? searchState.totalProducts
+                        : results.length;
+
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                           child: Text(
-                            'Found ${results.length} results for "$_currentQuery"',
+                            'Found $countDisplay results for "$_currentQuery"',
                             style: text15(fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -168,43 +226,113 @@ class _SearchProductPageState extends ConsumerState<SearchProductPage> {
                                 final ratio = cardWidth /
                                     (imageHeight + dynamicInfoHeight);
 
-                                return GridView.builder(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    8,
-                                    0,
-                                    0,
-                                    0,
-                                  ),
-                                  gridDelegate:
-                                      SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: 3,
-                                        childAspectRatio: ratio, // ← dynamic
-                                        crossAxisSpacing: 10,
-                                        mainAxisSpacing: 10,
+                                return CustomScrollView(
+                                  controller: _scrollController,
+                                  slivers: [
+                                    SliverPadding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        8,
+                                        0,
+                                        0,
+                                        0,
                                       ),
-                                  itemCount: results.length,
-                                  itemBuilder: (context, index) {
-                                    final product = results[index];
+                                      sliver: SliverGrid(
+                                        gridDelegate:
+                                            SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: 3,
+                                          childAspectRatio: ratio,
+                                          crossAxisSpacing: 10,
+                                          mainAxisSpacing: 10,
+                                        ),
+                                        delegate: SliverChildBuilderDelegate(
+                                          (context, index) {
+                                            final product = results[index];
 
-                                    return AnimationConfiguration.staggeredGrid(
-                                      position: index,
-                                      columnCount: 3,
-                                      duration: const Duration(
-                                        milliseconds: 400,
+                                            return AnimationConfiguration
+                                                .staggeredGrid(
+                                              position: index,
+                                              columnCount: 3,
+                                              duration: const Duration(
+                                                milliseconds: 400,
+                                              ),
+                                              child: SlideAnimation(
+                                                verticalOffset: 60,
+                                                child: FadeInAnimation(
+                                                  child: ScaleAnimation(
+                                                    scale: 0.92,
+                                                    child: ProductCard(
+                                                      product: product,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                          childCount: results.length,
+                                        ),
                                       ),
-                                      child: SlideAnimation(
-                                        verticalOffset: 60,
-                                        child: FadeInAnimation(
-                                          child: ScaleAnimation(
-                                            scale: 0.92,
-                                            child: ProductCard(
-                                              product: product,
+                                    ),
+                                    if (searchState.isLoadingMore)
+                                      const SliverToBoxAdapter(
+                                        child: Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            vertical: 16,
+                                          ),
+                                          child: Center(
+                                            child: CircularProgressIndicator(
+                                              color: AppColors.button,
                                             ),
                                           ),
                                         ),
                                       ),
-                                    );
-                                  },
+                                    if (searchState.error != null &&
+                                        !searchState.isLoadingMore &&
+                                        results.isNotEmpty)
+                                      SliverToBoxAdapter(
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 12,
+                                          ),
+                                          child: Center(
+                                            child: Column(
+                                              children: [
+                                                Text(
+                                                  "Failed to load more results",
+                                                  style: text12(
+                                                    color: AppColors.grey500,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 6),
+                                                ElevatedButton(
+                                                  style:
+                                                      ElevatedButton.styleFrom(
+                                                    backgroundColor:
+                                                        AppColors.button,
+                                                    foregroundColor:
+                                                        Colors.white,
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                      horizontal: 16,
+                                                      vertical: 8,
+                                                    ),
+                                                  ),
+                                                  onPressed: () => ref
+                                                      .read(
+                                                        searchProductsProvider
+                                                            .notifier,
+                                                      )
+                                                      .loadMore(),
+                                                  child: const Text("Retry"),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    const SliverToBoxAdapter(
+                                      child: SizedBox(height: 80),
+                                    ),
+                                  ],
                                 );
                               },
                             ),
