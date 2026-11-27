@@ -50,6 +50,8 @@ class FCMNotificationService {
   String? _apnsToken;
 
   bool _isInitialized = false;
+  Future<void>? _initFuture;
+  Future<NotificationSettings?>? _permissionFuture;
 
   String? get fcmToken => _fcmToken;
 
@@ -58,15 +60,24 @@ class FCMNotificationService {
   bool get isInitialized => _isInitialized;
 
   /// Initialize FCM
-  Future<void> initialize() async {
+  Future<void> initialize() {
     if (_isInitialized) {
       print('FCM already initialized');
-      return;
+      return Future.value();
     }
+    return _initFuture ??= _performInitialize().whenComplete(() {
+      _initFuture = null;
+    });
+  }
 
+  Future<void> _performInitialize() async {
     try {
-      // Firebase initialization
-      await Firebase.initializeApp();
+      // Firebase initialization (only if not already initialized)
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
+      }
 
       // ----------------------------------------------------------
       // iOS CONFIGURATION
@@ -126,8 +137,6 @@ class FCMNotificationService {
     } catch (e, stackTrace) {
       print('Error initializing FCM: $e');
       print(stackTrace);
-
-      rethrow;
     }
   }
 
@@ -179,35 +188,46 @@ class FCMNotificationService {
   }
 
   /// Request notification permission
-  Future<NotificationSettings> requestPermission() async {
-    final NotificationSettings settings = await _firebaseMessaging
-        .requestPermission(
-          alert: true,
-          announcement: false,
-          badge: true,
-          carPlay: false,
-          criticalAlert: false,
-          provisional: false,
-          sound: true,
-        );
+  Future<NotificationSettings?> requestPermission() {
+    return _permissionFuture ??= _performRequestPermission().whenComplete(() {
+      _permissionFuture = null;
+    });
+  }
 
-    print('Notification permission: ${settings.authorizationStatus}');
+  Future<NotificationSettings?> _performRequestPermission() async {
+    try {
+      final NotificationSettings settings = await _firebaseMessaging
+          .requestPermission(
+            alert: true,
+            announcement: false,
+            badge: true,
+            carPlay: false,
+            criticalAlert: false,
+            provisional: false,
+            sound: true,
+          );
 
-    // iOS local notification permission
-    if (Platform.isIOS) {
-      await _localNotifications
-          .resolvePlatformSpecificImplementation<
-            IOSFlutterLocalNotificationsPlugin
-          >()
-          ?.requestPermissions(alert: true, badge: true, sound: true);
+      print('Notification permission: ${settings.authorizationStatus}');
 
-      // Refresh APNs token after permission
-      _apnsToken = await _firebaseMessaging.getAPNSToken();
+      // iOS local notification permission
+      if (Platform.isIOS) {
+        await _localNotifications
+            .resolvePlatformSpecificImplementation<
+              IOSFlutterLocalNotificationsPlugin
+            >()
+            ?.requestPermissions(alert: true, badge: true, sound: true);
 
-      print('APNs Token after permission: $_apnsToken');
+        // Refresh APNs token after permission
+        _apnsToken = await _firebaseMessaging.getAPNSToken();
+
+        print('APNs Token after permission: $_apnsToken');
+      }
+
+      return settings;
+    } catch (e) {
+      print('Notification permission request failed: $e');
+      return null;
     }
-
-    return settings;
   }
 
   /// Get FCM token

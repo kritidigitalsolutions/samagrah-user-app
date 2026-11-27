@@ -332,7 +332,6 @@ class ProfilePage extends ConsumerWidget {
   Widget _buildMenuCard(List<_MenuItem> items) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.white,
         borderRadius: BorderRadius.circular(15),
         boxShadow: [
           BoxShadow(
@@ -342,35 +341,40 @@ class ProfilePage extends ConsumerWidget {
           ),
         ],
       ),
-      child: Column(
-        children: List.generate(items.length, (index) {
-          final item = items[index];
-          final isLast = index == items.length - 1;
+      child: Material(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(15),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: List.generate(items.length, (index) {
+            final item = items[index];
+            final isLast = index == items.length - 1;
 
-          return Column(
-            children: [
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 4,
+            return Column(
+              children: [
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 4,
+                  ),
+                  leading: Image.asset(item.img, width: 22, height: 22),
+                  title: Text(
+                    item.title,
+                    style: text14(fontWeight: FontWeight.w500),
+                  ),
+                  trailing: const Icon(
+                    Icons.chevron_right,
+                    color: AppColors.black26,
+                    size: 20,
+                  ),
+                  onTap: item.onTap,
                 ),
-                leading: Image.asset(item.img, width: 22, height: 22),
-                title: Text(
-                  item.title,
-                  style: text14(fontWeight: FontWeight.w500),
-                ),
-                trailing: const Icon(
-                  Icons.chevron_right,
-                  color: AppColors.black26,
-                  size: 20,
-                ),
-                onTap: item.onTap,
-              ),
-              if (!isLast)
-                Divider(height: 1, thickness: 1, color: AppColors.grey100),
-            ],
-          );
-        }),
+                if (!isLast)
+                  Divider(height: 1, thickness: 1, color: AppColors.grey100),
+              ],
+            );
+          }),
+        ),
       ),
     );
   }

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:samagrah/model/response/product_res/product_response_model.dart';
 import 'package:samagrah/res/app_colors.dart';
 import 'package:samagrah/routes/app_routes.dart';
+import 'package:samagrah/utils/auth_guard.dart';
 import 'package:samagrah/utils/components.dart';
 import 'package:samagrah/utils/service/helper_methods.dart';
 import 'package:samagrah/utils/textstyle.dart';
@@ -120,9 +121,14 @@ class ProductCard extends ConsumerWidget {
                     child: GestureDetector(
                       onTap: isWishlistLoading
                           ? null
-                          : () => ref
-                                .read(wishlistProvider.notifier)
-                                .toggle(product.id ?? ''),
+                          : () => AuthGuard.run(
+                              context,
+                              message:
+                                  'Sign in to save items to your wishlist.',
+                              onAuthed: () => ref
+                                  .read(wishlistProvider.notifier)
+                                  .toggle(product.id ?? ''),
+                            ),
                       child: Container(
                         padding: const EdgeInsets.all(3),
                         decoration: BoxDecoration(
@@ -349,13 +355,17 @@ class _QuantityControl extends StatelessWidget {
       child: quantity <= 0
           ? GestureDetector(
               key: ValueKey('add_$productId'),
-              onTap: () => cartNotifier.addItem(
-                CartItem(
-                  productId: productId,
-                  title: product.title ?? '',
-                  thumbnail: product.thumbnail ?? '',
-                  price: product.price?.toDouble() ?? 0.0,
-                  inStock: product.inStock == true,
+              onTap: () => AuthGuard.run(
+                context,
+                message: 'Sign in to add items to your cart.',
+                onAuthed: () => cartNotifier.addItem(
+                  CartItem(
+                    productId: productId,
+                    title: product.title ?? '',
+                    thumbnail: product.thumbnail ?? '',
+                    price: product.price?.toDouble() ?? 0.0,
+                    inStock: product.inStock == true,
+                  ),
                 ),
               ),
               child: Container(

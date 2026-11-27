@@ -25,8 +25,8 @@ void main() async {
   PaintingBinding.instance.imageCache.maximumSize = 1000;
   PaintingBinding.instance.imageCache.maximumSizeBytes = 250 << 20; // 250 MB
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  await FCMNotificationService().initialize();
   runApp(const ProviderScope(child: MyApp()));
+  FCMNotificationService().initialize();
 }
 
 class MyApp extends StatelessWidget {
@@ -80,15 +80,17 @@ class _MyHomeScreenState extends ConsumerState<MyHomeScreen> {
   // Case 3: City saved + GPS permission NOT granted → show popup
   // ─────────────────────────────────────────────────────────────
   void _handleLocationCheck() async {
-    // FCM token
-    final prefs = await SharedPreferences.getInstance();
-    String? token = prefs.getString('fcm_token');
-    if (token == null || token.isEmpty) {
-      token = await FirebaseMessaging.instance.getToken();
-      await _repo.postFCMToken(token ?? '');
-    } else {
-      await _repo.postFCMToken(token);
-    }
+    // FCM token (non-fatal: guest user or network failure must not crash startup)
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      String? token = prefs.getString('fcm_token');
+      if (token == null || token.isEmpty) {
+        token = await FirebaseMessaging.instance.getToken();
+        await _repo.postFCMToken(token ?? '');
+      } else {
+        await _repo.postFCMToken(token);
+      }
+    } catch (_) {}
 
     // Step 1 — city saved hai?
     final savedCity = await LocationStorage.getCity();

@@ -120,22 +120,11 @@ class CustomCachedImage extends StatelessWidget {
             child: const Icon(Icons.person, size: 40),
           );
     } else {
-      final int cacheW = (width != null && width!.isFinite && width! > 0)
-          ? (width! * 2).toInt().clamp(80, 600)
-          : 350;
-      final int cacheH = (height != null && height!.isFinite && height! > 0)
-          ? (height! * 2).toInt().clamp(80, 600)
-          : 350;
-
       image = CachedNetworkImage(
         imageUrl: imageUrl,
         height: height,
         width: width,
         fit: fit,
-        memCacheWidth: cacheW,
-        memCacheHeight: cacheH,
-        maxWidthDiskCache: 800,
-        maxHeightDiskCache: 800,
         fadeInDuration: const Duration(milliseconds: 150),
         fadeOutDuration: const Duration(milliseconds: 150),
         placeholder: (context, url) =>

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:samagrah/res/app_colors.dart';
 import 'package:samagrah/routes/app_routes.dart';
+import 'package:samagrah/utils/auth_guard.dart';
 import 'package:samagrah/utils/components.dart';
 import 'package:samagrah/utils/textstyle.dart';
 import 'package:samagrah/view_model/after_login_provider/home_provider/cart_provider.dart';
@@ -28,9 +29,11 @@ class BottomCartBar extends ConsumerWidget {
       right: 0,
       child: Center(
         child: GestureDetector(
-          onTap: () {
-            Navigator.pushNamed(context, AppRoutes.myCart);
-          },
+          onTap: () => AuthGuard.run(
+            context,
+            message: 'Sign in to view your cart.',
+            onAuthed: () => Navigator.pushNamed(context, AppRoutes.myCart),
+          ),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(

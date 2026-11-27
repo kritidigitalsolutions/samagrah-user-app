@@ -11,6 +11,7 @@ import 'package:samagrah/model/response/banner_res_model.dart';
 import 'package:samagrah/model/response/product_res/product_response_model.dart';
 import 'package:samagrah/res/app_colors.dart';
 import 'package:samagrah/routes/app_routes.dart';
+import 'package:samagrah/utils/auth_guard.dart';
 import 'package:samagrah/utils/components.dart';
 import 'package:samagrah/utils/localStogare_service/auth_localStorage_service.dart';
 import 'package:samagrah/utils/service/helper_methods.dart';
@@ -64,10 +65,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _checkTokenValidity() async {
     try {
       final token = await AuthLocalstorageService.getToken();
-      if (token == null || token.isEmpty) {
-        _maybeShowAuthPopup(UnauthorizedException("No token found"));
-        return;
-      }
+      if (token == null || token.trim().isEmpty) return; // guest -> no popup
 
       final dio = Dio();
       final response = await dio.get(
@@ -105,9 +103,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return error is UnauthorizedException;
   }
 
-  void _maybeShowAuthPopup(Object? error) {
+  Future<void> _maybeShowAuthPopup(Object? error) async {
     if (!_isAuthError(error)) return;
     if (_authErrorShown) return;
+    final token = await AuthLocalstorageService.getToken();
+    if (token == null || token.trim().isEmpty) return; // Guests never show session expired dialog
     _authErrorShown = true;
     // Use addPostFrameCallback so dialog is shown after build
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -207,8 +207,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       userAsync.when(
                         data: (user) => GestureDetector(
-                          onTap: () =>
-                              Navigator.pushNamed(context, AppRoutes.profile),
+                          onTap: () => AuthGuard.run(
+                            context,
+                            message: 'Sign in to view and manage your profile.',
+                            onAuthed: () =>
+                                Navigator.pushNamed(context, AppRoutes.profile),
+                          ),
                           child: CircleAvatar(
                             radius: 30,
                             child: CustomCachedImage(
@@ -273,7 +277,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       "assets/icon/purse.png",
                       AppColors.infoLight.withAlpha(50),
                       "Wallet",
-                      () => Navigator.pushNamed(context, AppRoutes.myWallet),
+                      () => AuthGuard.run(
+                        context,
+                        message: 'Sign in to access your wallet.',
+                        onAuthed: () =>
+                            Navigator.pushNamed(context, AppRoutes.myWallet),
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Stack(
@@ -283,9 +292,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           "assets/icon/notification.png",
                           AppColors.warningLighter,
                           "Notification",
-                          () => Navigator.pushNamed(
+                          () => AuthGuard.run(
                             context,
-                            AppRoutes.notification,
+                            message: 'Sign in to view your notifications.',
+                            onAuthed: () => Navigator.pushNamed(
+                              context,
+                              AppRoutes.notification,
+                            ),
                           ),
                         ),
                         Consumer(

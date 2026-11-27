@@ -5,6 +5,7 @@ import 'package:samagrah/model/response/product_booked_res/review_res_model.dart
 import 'package:samagrah/model/response/product_res/product_response_model.dart';
 import 'package:samagrah/res/app_colors.dart';
 import 'package:samagrah/routes/app_routes.dart';
+import 'package:samagrah/utils/auth_guard.dart';
 import 'package:samagrah/utils/custom_button.dart';
 import 'package:samagrah/utils/service/helper_methods.dart';
 import 'package:samagrah/utils/textstyle.dart';
@@ -133,9 +134,14 @@ class _ProductDetailsState extends ConsumerState<ProductDetails> {
                       child: GestureDetector(
                         onTap: isWishlistLoading
                             ? null
-                            : () => ref
-                                  .read(wishlistProvider.notifier)
-                                  .toggle(product.id ?? ''),
+                            : () => AuthGuard.run(
+                                context,
+                                message:
+                                    'Sign in to save items to your wishlist.',
+                                onAuthed: () => ref
+                                    .read(wishlistProvider.notifier)
+                                    .toggle(product.id ?? ''),
+                              ),
                         child: CircleAvatar(
                           backgroundColor: AppColors.white,
                           child: isWishlistLoading
@@ -481,22 +487,26 @@ class _ProductDetailsState extends ConsumerState<ProductDetails> {
                           AppButton(
                             title: inStock ? 'Buy Now' : 'Out of Stock',
                             onTap: inStock
-                                ? () {
-                                    final qua = quantity == 0 ? 1 : quantity;
-                                    Navigator.pushNamed(
-                                      context,
-                                      AppRoutes.orderSummary,
-                                      arguments: [
-                                        OrderItem(
-                                          productId: product.id ?? '',
-                                          title: product.title ?? '',
-                                          price: product.price ?? 0,
-                                          quantity: qua,
-                                          image: product.thumbnail ?? '',
-                                        ),
-                                      ],
-                                    );
-                                  }
+                                ? () => AuthGuard.run(
+                                    context,
+                                    message: 'Sign in to proceed to checkout.',
+                                    onAuthed: () {
+                                      final qua = quantity == 0 ? 1 : quantity;
+                                      Navigator.pushNamed(
+                                        context,
+                                        AppRoutes.orderSummary,
+                                        arguments: [
+                                          OrderItem(
+                                            productId: product.id ?? '',
+                                            title: product.title ?? '',
+                                            price: product.price ?? 0,
+                                            quantity: qua,
+                                            image: product.thumbnail ?? '',
+                                          ),
+                                        ],
+                                      );
+                                    },
+                                  )
                                 : null,
                             color: inStock
                                 ? AppColors.primary
@@ -768,17 +778,21 @@ class _QuantityControl extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
               title: 'Add to Cart',
-              onTap: () {
-                cartNotifier.addItem(
-                  CartItem(
-                    productId: product.id ?? '',
-                    title: product.title ?? '',
-                    thumbnail: product.thumbnail ?? '',
-                    price: product.price?.toDouble() ?? 0.0,
-                    inStock: product.inStock == true,
-                  ),
-                );
-              },
+              onTap: () => AuthGuard.run(
+                context,
+                message: 'Sign in to add items to your cart.',
+                onAuthed: () {
+                  cartNotifier.addItem(
+                    CartItem(
+                      productId: product.id ?? '',
+                      title: product.title ?? '',
+                      thumbnail: product.thumbnail ?? '',
+                      price: product.price?.toDouble() ?? 0.0,
+                      inStock: product.inStock == true,
+                    ),
+                  );
+                },
+              ),
             )
           : Container(
               key: ValueKey('qty_${product.id}'),

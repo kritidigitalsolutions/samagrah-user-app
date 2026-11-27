@@ -1,9 +1,12 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:samagrah/model/response/pandit_res/pandit_res_model.dart';
 import 'package:samagrah/res/app_colors.dart';
 import 'package:samagrah/routes/app_routes.dart';
+import 'package:samagrah/utils/auth_guard.dart';
 import 'package:samagrah/utils/components.dart';
 import 'package:samagrah/utils/localStogare_service/location_storage.dart';
 import 'package:samagrah/utils/textstyle.dart';
@@ -147,12 +150,27 @@ class _HeroSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        // Image
+        // Blurred background image (fill)
+        Positioned.fill(
+          child: ClipRect(
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: CustomCachedImage(
+                imageUrl: pandit.profileImage ?? '',
+                height: 300,
+                width: double.infinity,
+                fit: BoxFit.fill,
+                borderRadius: BorderRadius.zero,
+              ),
+            ),
+          ),
+        ),
+        // Foreground image (contain)
         CustomCachedImage(
           imageUrl: pandit.profileImage ?? '',
           height: 300,
           width: double.infinity,
-          fit: BoxFit.fill,
+          fit: BoxFit.contain,
           borderRadius: BorderRadius.zero,
         ),
         // Bottom gradient
@@ -560,16 +578,24 @@ class _BottomBar extends ConsumerWidget {
                 final selectedService = ref.read(selectedServiceProvider);
 
                 if (selectedService == null) {
-                  Navigator.pushNamed(
+                  AuthGuard.run(
                     context,
-                    AppRoutes.serviceSelection,
-                    arguments: pandit,
+                    message: 'Sign in to book a pandit.',
+                    onAuthed: () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.serviceSelection,
+                      arguments: pandit,
+                    ),
                   );
                 } else {
-                  Navigator.pushNamed(
+                  AuthGuard.run(
                     context,
-                    AppRoutes.timeSelection,
-                    arguments: pandit,
+                    message: 'Sign in to book a pandit.',
+                    onAuthed: () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.timeSelection,
+                      arguments: pandit,
+                    ),
                   );
                 }
               },

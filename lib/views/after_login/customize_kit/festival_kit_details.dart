@@ -4,6 +4,7 @@ import 'package:samagrah/model/response/kit_response/default_kit_res_model.dart'
 import 'package:samagrah/model/response/product_res/product_response_model.dart';
 import 'package:samagrah/res/app_colors.dart';
 import 'package:samagrah/routes/app_routes.dart';
+import 'package:samagrah/utils/auth_guard.dart';
 import 'package:samagrah/utils/components.dart';
 import 'package:samagrah/utils/custom_button.dart';
 import 'package:samagrah/utils/service/helper_methods.dart';
@@ -456,10 +457,17 @@ class _FestivalKitDetailsState extends ConsumerState<FestivalKitDetails> {
                 title: isLoading ? "Creating Kit..." : "Buy Now",
                 onTap: isLoading
                     ? null
-                    : () => Navigator.pushNamed(
+                    : () => AuthGuard.run(
                         context,
-                        AppRoutes.kitOrderSummary,
-                        arguments: KitOrderArgs(kit: kit, isCustomized: false),
+                        message: 'Sign in to purchase this kit.',
+                        onAuthed: () => Navigator.pushNamed(
+                          context,
+                          AppRoutes.kitOrderSummary,
+                          arguments: KitOrderArgs(
+                            kit: kit,
+                            isCustomized: false,
+                          ),
+                        ),
                       ),
               ),
               const SizedBox(height: 10),
@@ -761,12 +769,16 @@ class _FestivalKitDetailsState extends ConsumerState<FestivalKitDetails> {
                   isPanditApproved: kit.isPanditApproved,
                 );
 
-                Navigator.pushNamed(
+                AuthGuard.run(
                   context,
-                  AppRoutes.kitOrderSummary,
-                  arguments: KitOrderArgs(
-                    kit: customizedKit,
-                    isCustomized: true,
+                  message: 'Sign in to purchase your customized kit.',
+                  onAuthed: () => Navigator.pushNamed(
+                    context,
+                    AppRoutes.kitOrderSummary,
+                    arguments: KitOrderArgs(
+                      kit: customizedKit,
+                      isCustomized: true,
+                    ),
                   ),
                 );
               },

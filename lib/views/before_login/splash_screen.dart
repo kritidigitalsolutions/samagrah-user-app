@@ -32,9 +32,13 @@ class _SplashScreenState extends State<SplashScreen> {
     if (!mounted) return;
 
     final token = await AuthLocalstorageService.getToken(); // 👈 GET TOKEN
+    final isGuest = await AuthLocalstorageService.isGuestMode();
 
-    if (token != null && token.isNotEmpty) {
+    if (token != null && token.trim().isNotEmpty) {
       // ✅ USER LOGGED IN
+      Navigator.pushReplacementNamed(context, AppRoutes.home);
+    } else if (isGuest) {
+      // ✅ RETURNING GUEST USER
       Navigator.pushReplacementNamed(context, AppRoutes.home);
     } else {
       // ❌ NEW USER
