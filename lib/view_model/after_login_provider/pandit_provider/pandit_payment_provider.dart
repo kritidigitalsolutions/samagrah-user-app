@@ -124,7 +124,8 @@ class PanditPaymentBookingNotifier extends StateNotifier<PaymentState> {
       //final String bookingId = data["_id"];
       final String bookingId = data["booking"]?["_id"];
       final double amount = model.price.toDouble();
-      final String razorpayKey = payment["keyId"] ?? "";
+      final String razorpayKey =
+          (data["keyId"] ?? payment["keyId"] ?? "").toString().trim();
 
       debugPrint("🧾 OrderId: $orderId");
       debugPrint("📌 BookingId: $bookingId");
@@ -227,15 +228,23 @@ class PanditPaymentBookingNotifier extends StateNotifier<PaymentState> {
     required String userEmail,
     required String userPhone,
   }) {
+    if (razorpayKey.isEmpty) {
+      state = state.copyWith(
+        status: PaymentStatus.failed,
+        errorMessage: 'Razorpay key missing from server response',
+      );
+      return;
+    }
     state = state.copyWith(status: PaymentStatus.idle);
     var options = {
-      'key': razorpayKey.isNotEmpty ? razorpayKey : 'rzp_test_ScAfkfdSrrcuVo', // Use backend key if available, else fallback
+      'key': razorpayKey,
       'amount': (amount * 100).toInt(), // Amount in paise
       'order_id': orderId,
-      'name': 'Samagrah',
+      'name': 'Samagran',
       'description': 'Pandit Booking Payment',
+      'currency': 'INR',
       'prefill': {'contact': userPhone, 'email': userEmail, 'name': userName},
-      'theme': {'color': '#E91E63'},
+      'theme': {'color': '#CA1F48'},
     };
 
     try {

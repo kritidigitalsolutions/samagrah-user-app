@@ -20,7 +20,7 @@ import 'package:samagrah/views/service_pages/location_provider.dart';
 // ---------------------------------------------------------------------------
 // Full city list – for local filter suggestions
 // ---------------------------------------------------------------------------
-const List<Map<String, String>> _kAllCities = [
+const List<Map<String, String>> kAllIndianCities = [
   {'city': 'Agra', 'state': 'Uttar Pradesh'},
   {'city': 'Ahmedabad', 'state': 'Gujarat'},
   {'city': 'Allahabad', 'state': 'Uttar Pradesh'},
@@ -159,7 +159,7 @@ class _LocationPageState extends ConsumerState<LocationPage> {
     } else {
       // City mode — show instant local filter
       final query = trimmed.toLowerCase();
-      final matched = _kAllCities
+      final matched = kAllIndianCities
           .where(
             (c) =>
                 c['city']!.toLowerCase().startsWith(query) ||

@@ -381,7 +381,7 @@ class _Label extends StatelessWidget {
 }
 
 // ─── Pooja Card ───────────────────────────────────────────────────────────────
-class _PoojaCard extends StatelessWidget {
+class _PoojaCard extends StatefulWidget {
   const _PoojaCard({
     required this.pooja,
     required this.panditId,
@@ -392,11 +392,18 @@ class _PoojaCard extends StatelessWidget {
   final WidgetRef ref;
 
   @override
+  State<_PoojaCard> createState() => _PoojaCardState();
+}
+
+class _PoojaCardState extends State<_PoojaCard> {
+  bool _isExpanded = false;
+
+  @override
   Widget build(BuildContext context) {
-    // final notes = pooja.customSamagriNotes
-    //     .map((n) => n.trim())
-    //     .where((n) => n.isNotEmpty)
-    //     .toList();
+    final pooja = widget.pooja;
+    final descStyle = text13(
+      color: AppColors.textSecondary,
+    ).copyWith(height: 1.5);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -431,11 +438,43 @@ class _PoojaCard extends StatelessWidget {
 
           if (pooja.description != null && pooja.description!.isNotEmpty) ...[
             const SizedBox(height: 7),
-            Text(
-              pooja.description!,
-              style: text13(
-                color: AppColors.textSecondary,
-              ).copyWith(height: 1.5),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final textPainter = TextPainter(
+                  text: TextSpan(text: pooja.description!, style: descStyle),
+                  maxLines: 2,
+                  textDirection: TextDirection.ltr,
+                )..layout(maxWidth: constraints.maxWidth);
+
+                final hasOverflow = textPainter.didExceedMaxLines;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pooja.description!,
+                      style: descStyle,
+                      maxLines: _isExpanded ? null : 2,
+                      overflow: _isExpanded
+                          ? TextOverflow.visible
+                          : TextOverflow.ellipsis,
+                    ),
+                    if (hasOverflow) ...[
+                      const SizedBox(height: 4),
+                      GestureDetector(
+                        onTap: () => setState(() => _isExpanded = !_isExpanded),
+                        child: Text(
+                          _isExpanded ? 'Show less' : 'Show more',
+                          style: text12(
+                            color: AppColors.button,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
             ),
           ],
 

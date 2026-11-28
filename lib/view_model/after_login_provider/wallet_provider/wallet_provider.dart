@@ -5,6 +5,7 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:samagrah/model/response/wallet_res/offers_res_model.dart';
 import 'package:samagrah/model/response/wallet_res/wallet_res_model.dart';
 import 'package:samagrah/repo/wallet_repo.dart';
+import 'package:samagrah/utils/localStogare_service/auth_localStorage_service.dart';
 
 final walletRepoProvider = Provider((ref) => WalletRepo());
 
@@ -18,7 +19,7 @@ final walletProvider = FutureProvider<WalletResModel>((ref) async {
   return repo.getWallet();
 });
 
-// ====================================================================
+// ============================================================== ======
 
 final addMoneyLoadingProvider = StateProvider<bool>((ref) => false);
 final selectedAmountProvider = StateProvider<int?>((ref) => null);
@@ -51,14 +52,37 @@ class RazorpayService {
       this.amount = amount;
 
       final order = await repo.createWalletOrder(amount);
+      final data = order["data"] as Map<String, dynamic>? ?? {};
+      final String razorpayKey = (data["keyId"] ?? order["keyId"] ?? "")
+          .toString()
+          .trim();
+
+      if (razorpayKey.isEmpty) {
+        debugPrint("RAZORPAY ERROR => keyId missing in server response");
+        return false;
+      }
+
+      final razorpayOrder =
+          data["razorpayOrder"] as Map<String, dynamic>? ?? {};
+
+      final user = await AuthLocalstorageService.getUser();
+      final userPhone = (user?["phone"] ?? "").toString().trim();
+      final userEmail = (user?["email"] ?? "").toString().trim();
+      final userName = (user?["name"] ?? "").toString().trim();
 
       final options = {
-        "key": "rzp_test_ScAfkfdSrrcuVo",
-        "amount": amount * 100,
+        "key": razorpayKey,
+        "amount": razorpayOrder["amount"] ?? (amount * 100),
+        "currency": data["currency"] ?? razorpayOrder["currency"] ?? "INR",
         "name": "Samagran",
         "description": "Wallet Topup",
-        "order_id": order["data"]["razorpayOrder"]["id"],
-        "prefill": {"contact": "9999999999", "email": "test@gmail.com"},
+        "order_id": razorpayOrder["id"],
+        "prefill": {
+          if (userPhone.isNotEmpty) "contact": userPhone,
+          if (userEmail.isNotEmpty) "email": userEmail,
+          if (userName.isNotEmpty) "name": userName,
+        },
+        "theme": {"color": "#CA1F48"},
       };
 
       _razorpay.open(options);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:samagrah/model/response/pandit_res/availability_res_model.dart';
 import 'package:samagrah/model/response/pandit_res/pandit_res_model.dart';
 import 'package:samagrah/res/app_colors.dart';
@@ -10,6 +11,7 @@ import 'package:samagrah/utils/textstyle.dart';
 import 'package:samagrah/view_model/after_login_provider/pandit_provider/checkout_provider.dart';
 import 'package:samagrah/view_model/after_login_provider/pandit_provider/ritual_pandit_provider.dart';
 import 'package:samagrah/views/after_login/pandit/checkout_pandit/service_selection_screen.dart';
+import 'package:samagrah/views/service_pages/location_page.dart';
 
 // ─────────────────────────────────────────────
 // Filter State — ONLY client-side filters
@@ -387,155 +389,373 @@ class _BookPanditPageState extends ConsumerState<BookPanditPage> {
       text: locationState.pincode,
     );
 
+    List<Map<String, String>> citySuggestions = [];
+    bool showSuggestions = false;
+    bool isGeocoding = false;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
-          ),
-          child: Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Drag handle
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: AppColors.grey300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
+        return StatefulBuilder(
+          builder: (ctx, setSheet) {
+            Future<void> fillPincodeForCity(String city, String state) async {
+              try {
+                final locations = await locationFromAddress(
+                  state.isNotEmpty ? '$city, $state, India' : '$city, India',
+                );
+                if (locations.isEmpty) return;
+                final placemarks = await placemarkFromCoordinates(
+                  locations.first.latitude,
+                  locations.first.longitude,
+                );
+                for (final place in placemarks) {
+                  final pin = (place.postalCode ?? '').trim();
+                  if (pin.isNotEmpty) {
+                    if (ctx.mounted &&
+                        cityController.text.trim().toLowerCase() ==
+                            city.toLowerCase()) {
+                      setSheet(() {
+                        pincodeController.text = pin;
+                      });
+                    }
+                    break;
+                  }
+                }
+              } catch (_) {}
+            }
 
-                Row(
-                  children: [
-                    Text(
-                      'Search by Location',
-                      style: text18(fontWeight: FontWeight.bold),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 20),
-                      onPressed: () => Navigator.pop(sheetCtx),
-                    ),
-                  ],
-                ),
+            Future<void> geocodeCity(String query) async {
+              final q = query.trim();
+              if (q.isEmpty || isGeocoding) return;
+              setSheet(() => isGeocoding = true);
+              try {
+                final locations = await locationFromAddress('$q, India');
+                final List<Map<String, String>> resolved = [];
+                for (final loc in locations) {
+                  final placemarks = await placemarkFromCoordinates(
+                    loc.latitude,
+                    loc.longitude,
+                  );
+                  for (final place in placemarks) {
+                    final city = place.locality?.isNotEmpty == true
+                        ? place.locality!
+                        : place.subAdministrativeArea ?? '';
+                    final state = place.administrativeArea ?? '';
+                    final pincode = place.postalCode ?? '';
+                    if (city.isEmpty) continue;
+                    if (!resolved.any(
+                      (r) =>
+                          r['city']?.toLowerCase() == city.toLowerCase() &&
+                          r['state']?.toLowerCase() == state.toLowerCase(),
+                    )) {
+                      resolved.add({
+                        'city': city,
+                        'state': state,
+                        if (pincode.isNotEmpty) 'pincode': pincode,
+                      });
+                    }
+                  }
+                }
+                if (ctx.mounted) {
+                  setSheet(() {
+                    citySuggestions = resolved;
+                    showSuggestions = resolved.isNotEmpty;
+                    isGeocoding = false;
+                  });
+                }
+              } catch (_) {
+                if (ctx.mounted) {
+                  setSheet(() => isGeocoding = false);
+                }
+              }
+            }
 
-                const SizedBox(height: 4),
-                Text(
-                  'Find pandits in any city across India',
-                  style: text13(color: AppColors.grey500),
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
+              ),
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                 ),
-                const SizedBox(height: 20),
-
-                // City input
-                Text(
-                  'City',
-                  style: text13(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.grey700,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                _locationTextField(
-                  controller: cityController,
-                  hint: 'e.g. Delhi, Varanasi, Mumbai...',
-                  icon: Icons.location_city_outlined,
-                ),
-
-                const SizedBox(height: 14),
-
-                // Pincode input
-                Text(
-                  'Pincode (optional)',
-                  style: text13(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.grey700,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                _locationTextField(
-                  controller: pincodeController,
-                  hint: 'e.g. 110001',
-                  icon: Icons.pin_drop_outlined,
-                  keyboardType: TextInputType.number,
-                ),
-
-                const SizedBox(height: 24),
-
-                Row(
-                  children: [
-                    // Reset to GPS location
-                    if (locationState.isActive)
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: AppColors.grey300),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Drag handle
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          decoration: BoxDecoration(
+                            color: AppColors.grey300,
+                            borderRadius: BorderRadius.circular(2),
                           ),
-                          icon: Icon(
-                            Icons.my_location_rounded,
-                            size: 16,
-                            color: AppColors.grey600,
-                          ),
-                          label: Text(
-                            'Reset to GPS',
-                            style: text13(color: AppColors.grey600),
-                          ),
-                          onPressed: () {
-                            Navigator.pop(sheetCtx);
-                            ref
-                                .read(panditProvider.notifier)
-                                .resetToUserLocation();
-                          },
                         ),
                       ),
-                    if (locationState.isActive) const SizedBox(width: 10),
 
-                    Expanded(
-                      flex: 2,
-                      child: AppButton(
-                        title: 'Search Pandits',
-                        onTap: () {
-                          final city = cityController.text.trim();
-                          final pincode = pincodeController.text.trim();
+                      Row(
+                        children: [
+                          Text(
+                            'Search by Location',
+                            style: text18(fontWeight: FontWeight.bold),
+                          ),
+                          const Spacer(),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 20),
+                            onPressed: () => Navigator.pop(sheetCtx),
+                          ),
+                        ],
+                      ),
 
-                          if (city.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Please enter a city name'),
-                              ),
-                            );
-                            return;
-                          }
+                      const SizedBox(height: 4),
+                      Text(
+                        'Find pandits in any city across India',
+                        style: text13(color: AppColors.grey500),
+                      ),
+                      const SizedBox(height: 20),
 
-                          Navigator.pop(sheetCtx);
-                          ref
-                              .read(panditProvider.notifier)
-                              .fetchByLocation(city: city, pincode: pincode);
+                      // City input
+                      Text(
+                        'City',
+                        style: text13(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.grey700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _locationTextField(
+                        controller: cityController,
+                        hint: 'e.g. Delhi, Varanasi, Mumbai...',
+                        icon: Icons.location_city_outlined,
+                        onChanged: (val) {
+                          final q = val.trim().toLowerCase();
+                          setSheet(() {
+                            if (q.isEmpty) {
+                              citySuggestions = [];
+                              showSuggestions = false;
+                            } else {
+                              citySuggestions = kAllIndianCities
+                                  .where(
+                                    (c) =>
+                                        c['city']!.toLowerCase().contains(q) ||
+                                        c['state']!.toLowerCase().contains(q),
+                                  )
+                                  .take(6)
+                                  .toList();
+                              showSuggestions = true;
+                            }
+                          });
                         },
                       ),
-                    ),
-                  ],
+
+                      if (showSuggestions) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          constraints: const BoxConstraints(maxHeight: 190),
+                          decoration: BoxDecoration(
+                            color: AppColors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.grey200),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.06),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: ListView(
+                            shrinkWrap: true,
+                            padding: EdgeInsets.zero,
+                            children: [
+                              ...citySuggestions.map((item) {
+                                final city = item['city'] ?? '';
+                                final state = item['state'] ?? '';
+                                final pin = item['pincode'] ?? '';
+                                return InkWell(
+                                  onTap: () {
+                                    setSheet(() {
+                                      cityController.text = city;
+                                      if (pin.isNotEmpty) {
+                                        pincodeController.text = pin;
+                                      }
+                                      showSuggestions = false;
+                                    });
+                                    FocusScope.of(ctx).unfocus();
+                                    if (pin.isEmpty) {
+                                      fillPincodeForCity(city, state);
+                                    }
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.location_on_outlined,
+                                          size: 16,
+                                          color: AppColors.button,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            state.isNotEmpty
+                                                ? '$city, $state'
+                                                : city,
+                                            style: text13(
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }),
+                              if (citySuggestions.isEmpty &&
+                                  cityController.text.trim().isNotEmpty)
+                                InkWell(
+                                  onTap: () =>
+                                      geocodeCity(cityController.text),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        isGeocoding
+                                            ? const SizedBox(
+                                                width: 14,
+                                                height: 14,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                    ),
+                                              )
+                                            : Icon(
+                                                Icons.search,
+                                                size: 16,
+                                                color: AppColors.button,
+                                              ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Search "${cityController.text.trim()}" in India',
+                                            style: text13(
+                                              color: AppColors.button,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 14),
+
+                      // Pincode input
+                      Text(
+                        'Pincode (optional)',
+                        style: text13(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.grey700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _locationTextField(
+                        controller: pincodeController,
+                        hint: 'e.g. 110001',
+                        icon: Icons.pin_drop_outlined,
+                        keyboardType: TextInputType.number,
+                      ),
+
+                      const SizedBox(height: 24),
+
+                      Row(
+                        children: [
+                          // Reset to GPS location
+                          if (locationState.isActive)
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  side: BorderSide(color: AppColors.grey300),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                ),
+                                icon: Icon(
+                                  Icons.my_location_rounded,
+                                  size: 16,
+                                  color: AppColors.grey600,
+                                ),
+                                label: Text(
+                                  'Reset to GPS',
+                                  style: text13(color: AppColors.grey600),
+                                ),
+                                onPressed: () {
+                                  Navigator.pop(sheetCtx);
+                                  ref
+                                      .read(panditProvider.notifier)
+                                      .resetToUserLocation();
+                                },
+                              ),
+                            ),
+                          if (locationState.isActive)
+                            const SizedBox(width: 10),
+
+                          Expanded(
+                            flex: 2,
+                            child: AppButton(
+                              title: 'Search Pandits',
+                              onTap: () {
+                                final city = cityController.text.trim();
+                                final pincode = pincodeController.text.trim();
+
+                                if (city.isEmpty) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Please enter a city name'),
+                                    ),
+                                  );
+                                  return;
+                                }
+
+                                Navigator.pop(sheetCtx);
+                                ref
+                                    .read(panditProvider.notifier)
+                                    .fetchByLocation(
+                                      city: city,
+                                      pincode: pincode,
+                                    );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -546,6 +766,7 @@ class _BookPanditPageState extends ConsumerState<BookPanditPage> {
     required String hint,
     required IconData icon,
     TextInputType keyboardType = TextInputType.text,
+    ValueChanged<String>? onChanged,
   }) {
     return Container(
       decoration: BoxDecoration(
@@ -556,6 +777,7 @@ class _BookPanditPageState extends ConsumerState<BookPanditPage> {
       child: TextField(
         controller: controller,
         keyboardType: keyboardType,
+        onChanged: onChanged,
         style: text14(),
         decoration: InputDecoration(
           hintText: hint,
@@ -1781,25 +2003,16 @@ class _BookPanditPageState extends ConsumerState<BookPanditPage> {
                 top: 8,
                 right: 8,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 3,
-                  ),
+                  width: 22,
+                  height: 22,
                   decoration: BoxDecoration(
                     color: Colors.green.shade600,
-                    borderRadius: BorderRadius.circular(6),
+                    shape: BoxShape.circle,
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.verified_rounded,
-                        size: 10,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 3),
-                      Text('Verified', style: text10(color: Colors.white)),
-                    ],
+                  child: const Icon(
+                    Icons.check_rounded,
+                    size: 14,
+                    color: Colors.white,
                   ),
                 ),
               ),
