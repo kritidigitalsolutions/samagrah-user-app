@@ -6,6 +6,7 @@ import 'package:samagrah/res/app_image.dart';
 import 'package:samagrah/routes/app_routes.dart';
 import 'package:samagrah/utils/components.dart';
 import 'package:samagrah/utils/custom_button.dart';
+import 'package:samagrah/utils/custom_snackbar.dart';
 import 'package:samagrah/utils/textstyle.dart';
 import 'package:samagrah/view_model/after_login_provider/home_provider/cart_provider.dart';
 import 'package:samagrah/view_model/after_login_provider/home_provider/wishlist_provider.dart';
@@ -323,6 +324,7 @@ class MyFavProducts extends ConsumerWidget {
                                       price: (product?.pricing?.price ?? 0)
                                           .toDouble(),
                                       inStock: inStock,
+                                      maxStock: product?.stock?.quantity,
                                     ),
                                   );
                                 },
@@ -362,14 +364,40 @@ class MyFavProducts extends ConsumerWidget {
                                       ),
                                     ),
                                     InkWell(
-                                      onTap: () => cartNotifier
-                                          .increaseQuantity(productId),
-                                      child: const SizedBox(
+                                      onTap: () async {
+                                        final added = await cartNotifier
+                                            .increaseQuantity(
+                                              productId,
+                                              maxStock:
+                                                  product?.stock?.quantity,
+                                            );
+                                        if (!added && context.mounted) {
+                                          AppSnackbar.show(
+                                            context,
+                                            message:
+                                                product?.stock?.quantity != null
+                                                ? 'Only ${product!.stock!.quantity} left in stock'
+                                                : 'Maximum available stock reached',
+                                            type: SnackBarType.warning,
+                                            duration: const Duration(
+                                              seconds: 2,
+                                            ),
+                                          );
+                                        }
+                                      },
+                                      child: SizedBox(
                                         width: 22,
                                         child: Icon(
                                           Icons.add,
                                           size: 12,
-                                          color: AppColors.white,
+                                          color: (product?.stock?.quantity !=
+                                                      null &&
+                                                  quantity >=
+                                                      product!
+                                                          .stock!
+                                                          .quantity!)
+                                              ? Colors.white54
+                                              : AppColors.white,
                                         ),
                                       ),
                                     ),

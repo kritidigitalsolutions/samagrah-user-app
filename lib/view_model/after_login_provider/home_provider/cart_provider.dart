@@ -63,6 +63,7 @@ class CartNotifier extends StateNotifier<CartState> {
             price: (product.product?.pricing?.price ?? 0).toDouble(),
             quantity: product.quantity ?? 1,
             inStock: (product.product?.stock?.quantity ?? 0) > 0,
+            maxStock: product.product?.stock?.quantity,
           );
         }).toList();
 
@@ -148,14 +149,22 @@ class CartNotifier extends StateNotifier<CartState> {
     );
   }
 
-  // ➕ Add item
-  Future<void> addItem(CartItem item) async {
+  // ➕ Add item (returns false if stock limit reached)
+  Future<bool> addItem(CartItem item) async {
+    if (!item.inStock || (item.maxStock != null && item.maxStock! <= 0)) {
+      return false;
+    }
+
     final index = state.items.indexWhere((i) => i.productId == item.productId);
 
     int oldQuantity = 0;
 
     if (index >= 0) {
       oldQuantity = state.items[index].quantity;
+      final limit = item.maxStock ?? state.items[index].maxStock;
+      if (limit != null && oldQuantity >= limit) {
+        return false;
+      }
 
       final updatedItems = [...state.items];
       updatedItems[index] = CartItem(
@@ -163,8 +172,9 @@ class CartNotifier extends StateNotifier<CartState> {
         title: updatedItems[index].title,
         thumbnail: updatedItems[index].thumbnail,
         price: updatedItems[index].price,
-        quantity: updatedItems[index].quantity + 1,
+        quantity: oldQuantity + 1,
         inStock: updatedItems[index].inStock,
+        maxStock: limit,
       );
 
       state = state.copyWith(items: updatedItems);
@@ -180,14 +190,19 @@ class CartNotifier extends StateNotifier<CartState> {
     final newQuantity = index >= 0 ? state.items[index].quantity : 1;
 
     _debouncedApiSync(item.productId, oldQuantity, newQuantity);
+    return true;
   }
 
-  // ➕ Increase
-  Future<void> increaseQuantity(String productId) async {
+  // ➕ Increase (returns false if stock limit reached)
+  Future<bool> increaseQuantity(String productId, {int? maxStock}) async {
     final index = state.items.indexWhere((i) => i.productId == productId);
 
     if (index >= 0) {
       final oldQuantity = state.items[index].quantity;
+      final limit = maxStock ?? state.items[index].maxStock;
+      if (limit != null && oldQuantity >= limit) {
+        return false;
+      }
 
       final updatedItems = [...state.items];
       updatedItems[index] = CartItem(
@@ -195,15 +210,18 @@ class CartNotifier extends StateNotifier<CartState> {
         title: updatedItems[index].title,
         thumbnail: updatedItems[index].thumbnail,
         price: updatedItems[index].price,
-        quantity: updatedItems[index].quantity + 1,
+        quantity: oldQuantity + 1,
         inStock: updatedItems[index].inStock,
+        maxStock: limit,
       );
 
       state = state.copyWith(items: updatedItems);
       await _saveCartLocally();
 
       _debouncedApiSync(productId, oldQuantity, updatedItems[index].quantity);
+      return true;
     }
+    return false;
   }
 
   // ➖ Decrease
@@ -361,6 +379,7 @@ class CartItem {
   final String thumbnail;
   final double price;
   final bool inStock;
+  final int? maxStock;
   int quantity;
 
   CartItem({
@@ -369,6 +388,7 @@ class CartItem {
     required this.thumbnail,
     required this.price,
     this.inStock = true,
+    this.maxStock,
     this.quantity = 1,
   });
 
@@ -379,6 +399,7 @@ class CartItem {
     'price': price,
     'quantity': quantity,
     'inStock': inStock,
+    if (maxStock != null) 'maxStock': maxStock,
   };
 
   factory CartItem.fromJson(Map<String, dynamic> json) {
@@ -389,6 +410,7 @@ class CartItem {
       price: (json['price'] ?? 0).toDouble(),
       quantity: json['quantity'] ?? 1,
       inStock: json['inStock'] ?? true,
+      maxStock: (json['maxStock'] as num?)?.toInt(),
     );
   }
 }

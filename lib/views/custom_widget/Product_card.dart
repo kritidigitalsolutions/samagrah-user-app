@@ -8,6 +8,7 @@ import 'package:samagrah/res/app_colors.dart';
 import 'package:samagrah/routes/app_routes.dart';
 import 'package:samagrah/utils/auth_guard.dart';
 import 'package:samagrah/utils/components.dart';
+import 'package:samagrah/utils/custom_snackbar.dart';
 import 'package:samagrah/utils/service/helper_methods.dart';
 import 'package:samagrah/utils/textstyle.dart';
 import 'package:samagrah/view_model/after_login_provider/home_provider/cart_provider.dart';
@@ -95,7 +96,7 @@ class ProductCard extends ConsumerWidget {
                                   imageUrl: product.images[index]
                                       .replaceAll("\\", "/")
                                       .trim(),
-                                  fit: BoxFit.fill,
+                                  fit: BoxFit.cover,
                                   width: double.infinity,
                                 );
                               },
@@ -108,7 +109,7 @@ class ProductCard extends ConsumerWidget {
                                           : product.thumbnail ?? '')
                                       .replaceAll("\\", "/")
                                       .trim(),
-                              fit: BoxFit.fill,
+                              fit: BoxFit.cover,
                               width: double.infinity,
                             ),
                     ),
@@ -365,6 +366,7 @@ class _QuantityControl extends StatelessWidget {
                     thumbnail: product.thumbnail ?? '',
                     price: product.price?.toDouble() ?? 0.0,
                     inStock: product.inStock == true,
+                    maxStock: product.stockQuantity,
                   ),
                 ),
               ),
@@ -421,11 +423,33 @@ class _QuantityControl extends StatelessWidget {
                     ),
                   ),
                   GestureDetector(
-                    onTap: () => cartNotifier.increaseQuantity(productId),
-                    child: const SizedBox(
+                    onTap: () async {
+                      final added = await cartNotifier.increaseQuantity(
+                        productId,
+                        maxStock: product.stockQuantity,
+                      );
+                      if (!added && context.mounted) {
+                        AppSnackbar.show(
+                          context,
+                          message: product.stockQuantity != null
+                              ? 'Only ${product.stockQuantity} left in stock'
+                              : 'Maximum available stock reached',
+                          type: SnackBarType.warning,
+                          duration: const Duration(seconds: 2),
+                        );
+                      }
+                    },
+                    child: SizedBox(
                       width: 20,
                       height: 24,
-                      child: Icon(Icons.add, size: 10, color: AppColors.white),
+                      child: Icon(
+                        Icons.add,
+                        size: 10,
+                        color: (product.stockQuantity != null &&
+                                quantity >= product.stockQuantity!)
+                            ? Colors.white54
+                            : AppColors.white,
+                      ),
                     ),
                   ),
                 ],

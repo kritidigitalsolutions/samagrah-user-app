@@ -210,64 +210,97 @@ class _SignInRequiredSheet extends StatelessWidget {
 }
 
 class TermsAndPrivacyText extends StatelessWidget {
-  const TermsAndPrivacyText({super.key});
+  final bool isAgreed;
+  final ValueChanged<bool>? onChanged;
+
+  const TermsAndPrivacyText({
+    super.key,
+    this.isAgreed = false,
+    this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: RichText(
-        textAlign: TextAlign.center,
-        text: TextSpan(
-          style: TextStyle(
-            fontSize: 12,
-            color: AppColors.grey700,
-            height: 1.5,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 22,
+            height: 22,
+            child: Checkbox(
+              value: isAgreed,
+              activeColor: AppColors.button,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(4),
+              ),
+              side: BorderSide(color: AppColors.grey700, width: 1.5),
+              onChanged: onChanged == null
+                  ? null
+                  : (v) => onChanged!(v ?? false),
+            ),
           ),
-          children: [
-            const TextSpan(text: 'By continuing, you agree to our\n'),
-            TextSpan(
-              text: 'Terms & Conditions',
-              style: const TextStyle(
-                color: AppColors.button,
-                fontWeight: FontWeight.w600,
-                decoration: TextDecoration.underline,
-                decorationColor: AppColors.button,
-              ),
-              recognizer: TapGestureRecognizer()
-                ..onTap = () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const PolicyPage(
-                      title: 'Terms & Conditions',
-                      isTerms: true,
-                    ),
-                  ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: RichText(
+              textAlign: TextAlign.left,
+              text: TextSpan(
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.grey700,
+                  height: 1.45,
                 ),
-            ),
-            const TextSpan(text: ' and '),
-            TextSpan(
-              text: 'Privacy Policy',
-              style: const TextStyle(
-                color: AppColors.button,
-                fontWeight: FontWeight.w600,
-                decoration: TextDecoration.underline,
-                decorationColor: AppColors.button,
-              ),
-              recognizer: TapGestureRecognizer()
-                ..onTap = () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const PolicyPage(
-                      title: 'Privacy Policy',
-                      isTerms: false,
+                children: [
+                  const TextSpan(text: 'By continuing, you agree to our\n'),
+                  TextSpan(
+                    text: 'Terms & Conditions',
+                    style: const TextStyle(
+                      color: AppColors.button,
+                      fontWeight: FontWeight.w600,
+                      decoration: TextDecoration.underline,
+                      decorationColor: AppColors.button,
                     ),
+                    recognizer: TapGestureRecognizer()
+                      ..onTap = () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const PolicyPage(
+                            title: 'Terms & Conditions',
+                            isTerms: true,
+                          ),
+                        ),
+                      ),
                   ),
-                ),
+                  const TextSpan(text: ' and '),
+                  TextSpan(
+                    text: 'Privacy Policy',
+                    style: const TextStyle(
+                      color: AppColors.button,
+                      fontWeight: FontWeight.w600,
+                      decoration: TextDecoration.underline,
+                      decorationColor: AppColors.button,
+                    ),
+                    recognizer: TapGestureRecognizer()
+                      ..onTap = () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const PolicyPage(
+                            title: 'Privacy Policy',
+                            isTerms: false,
+                          ),
+                        ),
+                      ),
+                  ),
+                  const TextSpan(text: '.'),
+                ],
+              ),
             ),
-            const TextSpan(text: '.'),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

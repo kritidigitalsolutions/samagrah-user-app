@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:samagrah/res/app_colors.dart';
 import 'package:samagrah/utils/textstyle.dart';
@@ -93,7 +92,7 @@ class CustomCachedImage extends StatelessWidget {
     required this.imageUrl,
     this.height,
     this.width,
-    this.fit = BoxFit.fill,
+    this.fit = BoxFit.cover,
     this.borderRadius,
     this.shape = BoxShape.rectangle,
     this.placeholder,
@@ -120,31 +119,31 @@ class CustomCachedImage extends StatelessWidget {
             child: const Icon(Icons.person, size: 40),
           );
     } else {
-      image = CachedNetworkImage(
-        imageUrl: imageUrl,
+      image = Image.network(
+        imageUrl,
         height: height,
         width: width,
         fit: fit,
-        fadeInDuration: const Duration(milliseconds: 150),
-        fadeOutDuration: const Duration(milliseconds: 150),
-        placeholder: (context, url) =>
-            placeholder ??
-            Container(
-              height: height,
-              width: width,
-              color: Colors.grey.shade100,
-              child: Center(
-                child: SizedBox(
-                  height: 18,
-                  width: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: loaderColor.withOpacity(0.5),
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return placeholder ??
+              Container(
+                height: height,
+                width: width,
+                color: Colors.grey.shade100,
+                child: Center(
+                  child: SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: loaderColor.withOpacity(0.5),
+                    ),
                   ),
                 ),
-              ),
-            ),
-        errorWidget: (context, url, error) =>
+              );
+        },
+        errorBuilder: (context, error, stackTrace) =>
             errorWidget ??
             Container(
               height: height,

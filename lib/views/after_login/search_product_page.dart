@@ -94,7 +94,7 @@ class _SearchProductPageState extends ConsumerState<SearchProductPage> {
                     final results =
                         state.searchResults; // search results yahan aayenge
 
-                    if (_currentQuery.isEmpty) {
+                    if (_currentQuery.trim().isEmpty) {
                       return Center(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -112,6 +112,10 @@ class _SearchProductPageState extends ConsumerState<SearchProductPage> {
                           ],
                         ),
                       );
+                    }
+
+                    if (state.isSearching) {
+                      return const Center(child: CircularProgressIndicator());
                     }
 
                     if (results.isEmpty) {

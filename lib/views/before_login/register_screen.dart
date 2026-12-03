@@ -26,6 +26,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _addressCtrl = TextEditingController();
   final _mobileCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  bool _agreedToTerms = false;
 
   @override
   void dispose() {
@@ -115,48 +116,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
             ),
 
-            // Top Header with Back & Skip
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      if (Navigator.canPop(context))
-                        IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            color: AppColors.textPrimary,
-                            size: 20,
-                          ),
-                        )
-                      else
-                        const SizedBox.shrink(),
-                      TextButton(
-                        onPressed: () => AuthGuard.continueAsGuest(context),
-                        child: const Text(
-                          "Skip",
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: AppColors.button,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
             // ✅ Main Content
             SafeArea(
               child: SingleChildScrollView(
@@ -209,7 +168,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ),
                       const SizedBox(height: 16),
                       OutlinedButton(
-                        onPressed: () => AuthGuard.continueAsGuest(context),
+                        onPressed: () {
+                          if (!_agreedToTerms) {
+                            AppSnackbar.show(
+                              context,
+                              message:
+                                  "Please agree to Terms & Conditions and Privacy Policy.",
+                              type: SnackBarType.warning,
+                            );
+                            return;
+                          }
+                          AuthGuard.continueAsGuest(context);
+                        },
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(
                             color: AppColors.button,
@@ -245,8 +215,53 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      const TermsAndPrivacyText(),
+                      TermsAndPrivacyText(
+                        isAgreed: _agreedToTerms,
+                        onChanged: (v) => setState(() => _agreedToTerms = v),
+                      ),
                       const SizedBox(height: 20),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            // Top Header with Back & Skip (on top of ScrollView so taps work)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      if (Navigator.canPop(context))
+                        IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            color: AppColors.textPrimary,
+                            size: 20,
+                          ),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      TextButton(
+                        onPressed: () => AuthGuard.continueAsGuest(context),
+                        child: const Text(
+                          "Skip",
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: AppColors.button,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -268,6 +283,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         isLoading: authState.isLoading,
         onTap: () {
           if (!_formKey.currentState!.validate()) return;
+          if (!_agreedToTerms) {
+            AppSnackbar.show(
+              context,
+              message:
+                  "Please agree to Terms & Conditions and Privacy Policy.",
+              type: SnackBarType.warning,
+            );
+            return;
+          }
 
           final imageFile = ref.read(profileImageProvider);
 

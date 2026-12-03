@@ -22,6 +22,7 @@ class LoginPage extends ConsumerStatefulWidget {
 class _LoginPageState extends ConsumerState<LoginPage> {
   final _mobileCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  bool _agreedToTerms = false;
 
   @override
   void dispose() {
@@ -144,7 +145,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       ),
                       const SizedBox(height: 16),
                       OutlinedButton(
-                        onPressed: () => AuthGuard.continueAsGuest(context),
+                        onPressed: () {
+                          if (!_agreedToTerms) {
+                            AppSnackbar.show(
+                              context,
+                              message:
+                                  "Please agree to Terms & Conditions and Privacy Policy.",
+                              type: SnackBarType.warning,
+                            );
+                            return;
+                          }
+                          AuthGuard.continueAsGuest(context);
+                        },
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(
                             color: AppColors.button,
@@ -180,7 +192,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      const TermsAndPrivacyText(),
+                      TermsAndPrivacyText(
+                        isAgreed: _agreedToTerms,
+                        onChanged: (v) => setState(() => _agreedToTerms = v),
+                      ),
                     ],
                   ),
                 ),
@@ -249,6 +264,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 ? null // 👈 loading ke dauraan tap hi disable
                 : () {
                     if (!_formKey.currentState!.validate()) return;
+                    if (!_agreedToTerms) {
+                      AppSnackbar.show(
+                        context,
+                        message:
+                            "Please agree to Terms & Conditions and Privacy Policy.",
+                        type: SnackBarType.warning,
+                      );
+                      return;
+                    }
                     ref.read(phoneProvider.notifier).state = _mobileCtrl.text;
                     ref
                         .read(authProvider.notifier)

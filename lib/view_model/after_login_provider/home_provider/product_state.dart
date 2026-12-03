@@ -17,6 +17,7 @@ class ProductState {
   // search
   final List<Product> searchResults;
   final String searchQuery;
+  final bool isSearching;
 
   final String selectedCategory;
   final bool isLoading;
@@ -36,6 +37,7 @@ class ProductState {
     this.selectedKitCategory = "All",
     this.searchResults = const [],
     this.searchQuery = "",
+    this.isSearching = false,
     this.selectedCategory = "all",
     this.isLoading = false,
     this.isLoadingMore = false,
@@ -56,6 +58,7 @@ class ProductState {
     String? selectedCategory,
     String? selectedKitCategory,
     String? searchQuery,
+    bool? isSearching,
     bool? isLoading,
     bool? isLoadingMore,
     Pagination? pagination,
@@ -74,6 +77,7 @@ class ProductState {
       selectedCategory: selectedCategory ?? this.selectedCategory,
       selectedKitCategory: selectedKitCategory ?? this.selectedKitCategory,
       searchQuery: searchQuery ?? this.searchQuery,
+      isSearching: isSearching ?? this.isSearching,
       isLoading: isLoading ?? this.isLoading,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       pagination: pagination ?? this.pagination,

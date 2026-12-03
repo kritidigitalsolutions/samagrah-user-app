@@ -7,6 +7,7 @@ import 'package:samagrah/res/app_colors.dart';
 import 'package:samagrah/routes/app_routes.dart';
 import 'package:samagrah/utils/auth_guard.dart';
 import 'package:samagrah/utils/components.dart';
+import 'package:samagrah/utils/custom_snackbar.dart';
 import 'package:samagrah/utils/service/helper_methods.dart';
 import 'package:samagrah/utils/textstyle.dart';
 import 'package:samagrah/view_model/after_login_provider/home_provider/cart_provider.dart';
@@ -582,6 +583,7 @@ class _QuantityWidget extends StatelessWidget {
                     thumbnail: product.thumbnail ?? '',
                     price: product.price?.toDouble() ?? 0.0,
                     inStock: product.inStock == true,
+                    maxStock: product.stockQuantity,
                   ),
                 ),
               ),
@@ -645,12 +647,33 @@ class _QuantityWidget extends StatelessWidget {
                     ),
                   ),
                   InkWell(
-                    onTap: () =>
-                        cartNotifier.increaseQuantity(product.id ?? ''),
-                    child: const SizedBox(
+                    onTap: () async {
+                      final added = await cartNotifier.increaseQuantity(
+                        product.id ?? '',
+                        maxStock: product.stockQuantity,
+                      );
+                      if (!added && context.mounted) {
+                        AppSnackbar.show(
+                          context,
+                          message: product.stockQuantity != null
+                              ? 'Only ${product.stockQuantity} left in stock'
+                              : 'Maximum available stock reached',
+                          type: SnackBarType.warning,
+                          duration: const Duration(seconds: 2),
+                        );
+                      }
+                    },
+                    child: SizedBox(
                       width: 24,
                       height: 28,
-                      child: Icon(Icons.add, size: 12, color: AppColors.white),
+                      child: Icon(
+                        Icons.add,
+                        size: 12,
+                        color: (product.stockQuantity != null &&
+                                quantity >= product.stockQuantity!)
+                            ? Colors.white54
+                            : AppColors.white,
+                      ),
                     ),
                   ),
                 ],

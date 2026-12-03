@@ -5,6 +5,7 @@ import 'package:samagrah/res/app_image.dart';
 import 'package:samagrah/routes/app_routes.dart';
 import 'package:samagrah/utils/components.dart';
 import 'package:samagrah/utils/custom_button.dart';
+import 'package:samagrah/utils/custom_snackbar.dart';
 import 'package:samagrah/utils/textstyle.dart';
 import 'package:samagrah/view_model/after_login_provider/home_provider/cart_provider.dart';
 import 'package:samagrah/views/after_login/product/checkout/order_summary_page.dart';
@@ -496,18 +497,33 @@ class _MyCartPageState extends ConsumerState<MyCartPage> {
                         ),
                         GestureDetector(
                           onTap: inStock
-                              ? () => ref
-                                    .read(cartProvider.notifier)
-                                    .increaseQuantity(item.productId)
+                              ? () async {
+                                  final added = await ref
+                                      .read(cartProvider.notifier)
+                                      .increaseQuantity(item.productId);
+                                  if (!added && context.mounted) {
+                                    AppSnackbar.show(
+                                      context,
+                                      message: item.maxStock != null
+                                          ? 'Only ${item.maxStock} left in stock'
+                                          : 'Maximum available stock reached',
+                                      type: SnackBarType.warning,
+                                      duration: const Duration(seconds: 2),
+                                    );
+                                  }
+                                }
                               : null,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
                               vertical: 4,
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.add,
-                              color: AppColors.white,
+                              color: (item.maxStock != null &&
+                                      item.quantity >= item.maxStock!)
+                                  ? Colors.white54
+                                  : AppColors.white,
                               size: 16,
                             ),
                           ),

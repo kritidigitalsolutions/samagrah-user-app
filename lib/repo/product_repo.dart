@@ -85,6 +85,7 @@ class ProductRepo {
     int page = 1,
     int limit = 20,
     bool? all,
+    String? search,
   }) async {
     try {
       final token = await _getToken();
@@ -92,9 +93,12 @@ class ProductRepo {
       final pincode = await LocationStorage.getPincode() ?? '';
       _api.setToken(token);
 
+      final trimmedSearch = search?.trim() ?? '';
       final queryParams = <String>[
         if (city.isNotEmpty) 'city=$city',
         if (pincode.isNotEmpty) 'pincode=$pincode',
+        if (trimmedSearch.isNotEmpty)
+          'search=${Uri.encodeQueryComponent(trimmedSearch)}',
         if (all == true) 'all=true' else ...[
           'page=$page',
           'limit=$limit',

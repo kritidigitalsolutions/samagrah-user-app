@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:samagrah/model/response/banner_res_model.dart';
@@ -15,9 +17,12 @@ class ProductNotifier extends AsyncNotifier<ProductState> {
   int _currentPage = 1;
   bool _isLoadingMore = false;
   bool _hasNextPage = true;
+  Timer? _searchDebounce;
+  String _latestSearchQuery = '';
 
   @override
   Future<ProductState> build() async {
+    ref.onDispose(() => _searchDebounce?.cancel());
     _currentPage = 1;
     _isLoadingMore = false;
 
@@ -135,24 +140,61 @@ class ProductNotifier extends AsyncNotifier<ProductState> {
   void searchProducts(String query) {
     final current = state.value;
     if (current == null) return;
-    final term = query.toLowerCase().trim();
+
+    _searchDebounce?.cancel();
+    final term = query.trim();
+    _latestSearchQuery = term;
+
     if (term.isEmpty) {
       state = AsyncData(
         current.copyWith(
           searchResults: [],
           searchQuery: "",
+          isSearching: false,
           selectedCategory: "all",
         ),
       );
       return;
     }
-    final results = current.allProducts.where((p) {
-      return (p.title ?? '').toLowerCase().contains(term) ||
-          (p.categoryId?.name ?? '').toLowerCase().contains(term);
-    }).toList();
+
     state = AsyncData(
-      current.copyWith(searchResults: results, searchQuery: query),
+      current.copyWith(searchQuery: query, isSearching: true),
     );
+
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () async {
+      try {
+        final res = await _repo.getProducts(
+          search: term,
+          page: 1,
+          limit: 30,
+        );
+        if (_latestSearchQuery != term) return;
+        final latest = state.value;
+        if (latest == null) return;
+        state = AsyncData(
+          latest.copyWith(
+            searchResults: res.data?.products ?? [],
+            searchQuery: query,
+            isSearching: false,
+          ),
+        );
+      } catch (_) {
+        if (_latestSearchQuery != term) return;
+        final latest = state.value;
+        if (latest == null) return;
+        final lower = term.toLowerCase();
+        final fallback = latest.allProducts
+            .where((p) => (p.title ?? '').toLowerCase().contains(lower))
+            .toList();
+        state = AsyncData(
+          latest.copyWith(
+            searchResults: fallback,
+            searchQuery: query,
+            isSearching: false,
+          ),
+        );
+      }
+    });
   }
 }
 

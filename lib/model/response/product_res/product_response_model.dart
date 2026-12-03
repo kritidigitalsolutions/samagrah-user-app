@@ -60,6 +60,7 @@ class Product {
     required this.brandId,
     required this.brand,
     required this.inStock,
+    this.stockQuantity,
     required this.review,
     required this.ratings,
     required this.isRecommended,
@@ -86,6 +87,7 @@ class Product {
   final BrandId? brandId;
   final Brand? brand;
   final bool? inStock;
+  final int? stockQuantity;
   final ProductReview? review;
   final Ratings? ratings;
   final bool? isRecommended;
@@ -127,6 +129,7 @@ class Product {
           : BrandId.fromJson(json["brandId"]),
       brand: json["brand"] == null ? null : Brand.fromJson(json["brand"]),
       inStock: json["inStock"],
+      stockQuantity: _parseStockQuantity(json),
       review: json["review"] == null
           ? null
           : ProductReview.fromJson(json["review"]),
@@ -139,6 +142,19 @@ class Product {
       isEveryDayRitual: json["isEveryDayRitual"],
       isRitualItems: json["isRitualItems"],
     );
+  }
+
+  static int? _parseStockQuantity(Map<String, dynamic> json) {
+    if (json["stock"] is Map && json["stock"]["quantity"] != null) {
+      return (json["stock"]["quantity"] as num).toInt();
+    }
+    if (json["stockQuantity"] != null) {
+      return (json["stockQuantity"] as num).toInt();
+    }
+    if (json["quantity"] != null) {
+      return (json["quantity"] as num).toInt();
+    }
+    return null;
   }
 }
 

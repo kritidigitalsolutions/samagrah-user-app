@@ -1,5 +1,5 @@
 class AppUrls {
-  // static const String baseUrl = "http://192.168.1.37:8000/api";
+  // static const String baseUrl = "http://192.168.1.30:8000/api";
 
   static const String baseUrl = "https://api.samagran.com/api";
 
